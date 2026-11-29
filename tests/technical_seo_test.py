@@ -104,6 +104,7 @@ class SeoParser(HTMLParser):
         self.meta = defaultdict(list)
         self.properties = defaultdict(list)
         self.canonicals = []
+        self.alternates = {}
         self.ids = []
         self.hrefs = []
         self.json_ld = []
@@ -122,6 +123,8 @@ class SeoParser(HTMLParser):
                 self.properties[attributes["property"].lower()].append(attributes.get("content", ""))
         if tag == "link" and "canonical" in attributes.get("rel", "").lower().split():
             self.canonicals.append(attributes.get("href", ""))
+        if tag == "link" and "alternate" in attributes.get("rel", "").lower().split() and attributes.get("hreflang"):
+            self.alternates[attributes["hreflang"]] = attributes.get("href", "")
         if tag == "a" and attributes.get("href"):
             self.hrefs.append(attributes["href"])
         if attributes.get("id"):
@@ -349,6 +352,24 @@ class TechnicalSeoTests(unittest.TestCase):
             self.assertEqual([BASE_URL + destination], shim.canonicals, relative)
             self.assertIn(f'content="0; url={destination}"', source, relative)
             self.assertNotIn(BASE_URL + "/" + relative, sitemap)
+
+    def test_hreflang_clusters_are_strictly_reciprocal(self):
+        parsed_pages = {BASE_URL + path: parse(relative) for path, relative in PAGES.items()}
+        clusters_checked = 0
+        for canonical, page in parsed_pages.items():
+            if not page.alternates:
+                continue
+            clusters_checked += 1
+            self.assertIn(canonical, page.alternates.values(), f"{canonical}: missing self hreflang")
+            self.assertIn("x-default", page.alternates, f"{canonical}: missing x-default")
+            for lang_code, target_url in page.alternates.items():
+                self.assertIn(target_url, parsed_pages, f"{canonical}: unknown hreflang target {target_url}")
+                self.assertEqual(
+                    page.alternates,
+                    parsed_pages[target_url].alternates,
+                    f"{canonical} ({lang_code}) -> {target_url} hreflang mismatch",
+                )
+        self.assertGreaterEqual(clusters_checked, 9)
 
     def test_changed_html_remains_structurally_balanced(self):
         for relative in PAGES.values():

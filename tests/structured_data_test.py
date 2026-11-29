@@ -145,8 +145,8 @@ class StructuredDataTests(unittest.TestCase):
             ],
             organization["sameAs"],
         )
-        self.assertEqual(["Europe", "United States"], organization["areaServed"])
-        self.assertIn("across Europe and the US", read("about/index.html"))
+        self.assertEqual(["Europe", "United States", "Canada"], organization["areaServed"])
+        self.assertIn("across Europe, the United States, and Canada", read("about/index.html"))
         # Tarteel House teaches online only and publishes no postal address.
         self.assertNotIn("address", organization)
 
@@ -191,7 +191,7 @@ class StructuredDataTests(unittest.TestCase):
             with self.subTest(page=relative):
                 service = node(relative, "Service")
                 self.assertEqual(ORGANIZATION_ID, service["provider"]["@id"])
-                self.assertEqual(["Europe", "United States"], service["areaServed"])
+                self.assertEqual(["Europe", "United States", "Canada"], service["areaServed"])
                 self.assertEqual(
                     (5, 16),
                     (service["audience"]["suggestedMinAge"], service["audience"]["suggestedMaxAge"]),
