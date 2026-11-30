@@ -543,3 +543,32 @@ test('unknown request fields cannot populate legacy or custom columns outside th
   assert.equal(view.appendedRows[1][view.headers.indexOf('timezone')], '');
   assert.equal(view.appendedRows[1][view.headers.indexOf('custom_column')], '');
 });
+
+test('localized success paths and default :443 port normalization work cleanly while untrusted paths stay rejected', () => {
+  const view = appFixture();
+  const token = 'd5f44c60-bc21-48f6-8d66-6e0b1e0dc693';
+  assert.equal(view.context.isAllowedSuccessRedirect_(`https://www.tarteelhouse.com/fa/success/?booking=${token}`), true);
+  assert.equal(view.context.isAllowedSuccessRedirect_(`https://www.tarteelhouse.com/tr/success/?booking=${token}`), true);
+  assert.equal(view.context.isAllowedSuccessRedirect_(`https://www.tarteelhouse.com/de/success/?booking=${token}`), false);
+  assert.equal(view.context.isAllowedSuccessRedirect_(`https://www.tarteelhouse.com/fa/book-trial/?booking=${token}`), false);
+
+  const output = view.context.doPost({
+    parameter: embeddedParameters({
+      success_redirect: `https://WWW.TARTEELHOUSE.COM:443/fa/success/?booking=${token}`,
+    }),
+  });
+  const messages = [];
+  const script = output.html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  vm.runInNewContext(script, { window: { top: { postMessage(...args) { messages.push(args); } } } });
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0][1], 'https://www.tarteelhouse.com');
+  assert.equal(messages[0][0].status, 'success');
+});
+
+test('leading apostrophes in names or notes are escaped so Sheets displays them literally', () => {
+  const view = appFixture();
+  view.context.doPost({ parameter: validParameters({ parent_name: "'Abdullah", notes: "'Keep apostrophe" }) });
+  const row = view.appendedRows[0];
+  assert.equal(row[2], "''Abdullah");
+  assert.equal(row[13], "''Keep apostrophe");
+});
