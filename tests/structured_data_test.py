@@ -29,6 +29,8 @@ BREADCRUMB_PAGES = {
     "quran-memorization-for-kids/index.html": "/quran-memorization-for-kids/",
     "ramadan-quran-classes-for-kids/index.html": "/ramadan-quran-classes-for-kids/",
     "online-quran-classes-for-kids-in-europe/index.html": "/online-quran-classes-for-kids-in-europe/",
+    "online-quran-classes-for-kids-in-germany/index.html": "/online-quran-classes-for-kids-in-germany/",
+    "online-quran-classes-for-kids-in-the-us/index.html": "/online-quran-classes-for-kids-in-the-us/",
     "online-quran-classes-vs-apps/index.html": "/online-quran-classes-vs-apps/",
     "female-quran-teacher-for-kids/index.html": "/female-quran-teacher-for-kids/",
     "faq/index.html": "/faq/",
@@ -169,6 +171,8 @@ class StructuredDataTests(unittest.TestCase):
             "quran-memorization-for-kids/index.html",
             "ramadan-quran-classes-for-kids/index.html",
             "online-quran-classes-for-kids-in-europe/index.html",
+            "online-quran-classes-for-kids-in-germany/index.html",
+            "online-quran-classes-for-kids-in-the-us/index.html",
         )
         for relative in course_pages:
             with self.subTest(page=relative):

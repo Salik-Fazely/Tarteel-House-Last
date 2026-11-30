@@ -17,6 +17,8 @@ const PAGES = [
   '/quran-memorization-for-kids/',
   '/ramadan-quran-classes-for-kids/',
   '/online-quran-classes-for-kids-in-europe/',
+  '/online-quran-classes-for-kids-in-germany/',
+  '/online-quran-classes-for-kids-in-the-us/',
   '/online-quran-classes-vs-apps/',
   '/female-quran-teacher-for-kids/',
   '/faq/',

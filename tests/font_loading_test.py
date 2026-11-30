@@ -32,6 +32,8 @@ CANONICAL_PAGES = (
     "how-it-works/index.html",
     "noorani-qaida-classes-for-kids/index.html",
     "online-quran-classes-for-kids-in-europe/index.html",
+    "online-quran-classes-for-kids-in-germany/index.html",
+    "online-quran-classes-for-kids-in-the-us/index.html",
     "pricing/index.html",
     "privacy-policy/index.html",
     "quran-memorization-for-kids/index.html",
