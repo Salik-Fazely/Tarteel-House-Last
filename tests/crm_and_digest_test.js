@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { appFixture } = require('./helpers/apps_script_fixture');
+const { appFixture, validParameters } = require('./helpers/apps_script_fixture');
 
 const BASE_HEADERS = [
   'timestamp', 'source', 'parent_name', 'child_name', 'child_age', 'quran_level',
@@ -56,8 +56,28 @@ test('CRM normalization maps legacy status and mixed language casing cleanly', (
   assert.equal(view.context.normalizeSessionLanguage_('Farsi'), 'Persian');
 });
 
-test('header duplicate detector flags duplicate trailing columns before migration', () => {
+test('Code.gs initializeSheet locks, trims whitespace headers, and appendRow writes only first duplicate column', () => {
+  const paddedHeaders = [
+    ...BASE_HEADERS.slice(0, 27),
+    ' parent_confirmation_status ',
+    'parent_confirmation_status',
+  ];
+  const view = appFixture({ initialHeaders: paddedHeaders });
+  view.context.initializeSheet();
+  // Trimmed match prevents ensureHeaders_ from adding a third parent_confirmation_status column.
+  assert.equal(view.headers.length, paddedHeaders.length);
+  assert.equal(view.locked, false);
+
+  const output = view.context.doPost({ parameter: validParameters() });
+  assert.match(output.html, /request has been received/i);
+  const appended = view.appendedRows.at(-1);
+  // Duplicate trailing parent_confirmation_status stays blank instead of receiving ghost Pending.
+  assert.equal(appended[28], '');
+});
+
+test('header duplicate detector and CRM collision guard protect backend-managed columns', () => {
   const view = appFixture();
+  assert.deepEqual(Array.from(view.context.crmHeaderCollisions_()), []);
   const headersWithDups = [...BASE_HEADERS.slice(0, 28), 'parent_confirmation_status', 'parent_confirmation_status'];
   const dups = view.context.detectHeaderDuplicates_(headersWithDups);
   assert.equal(dups.length, 1);
@@ -141,10 +161,88 @@ test('daily digest excludes Test/Internal rows, scrubs all parent/child PII, and
   assert.match(digest.body, /not yet configured/i);
 });
 
-test('sendDailyBusinessDigest fails closed by default unless TH_DAILY_DIGEST_ENABLED is true', () => {
-  const view = appFixture();
-  const disabled = view.context.sendDailyBusinessDigest();
-  assert.equal(disabled.sent, false);
-  assert.equal(disabled.reason, 'disabled');
+test('daily digest fails closed, sends at most once per day when enabled, and respects quota & recovery triggers', () => {
+  const now = Date.parse('2026-11-30T08:00:00Z');
+  const view = appFixture({ now, initialHeaders: BASE_HEADERS, initialRows: [makeRow()] });
+  // Install existing notification recovery trigger first to prove digest helpers preserve it.
+  view.context.installNotificationRecoveryTrigger();
+
+  // Fail closed by default.
+  const disabledDefault = view.context.sendDailyBusinessDigest();
+  assert.equal(disabledDefault.sent, false);
+  assert.equal(disabledDefault.reason, 'disabled');
   assert.equal(view.sentMail.length, 0);
+
+  // Enable digest -> creates exactly one digest trigger while preserving recovery trigger.
+  const enabled = view.context.enableDailyDigest();
+  assert.equal(enabled.enabled, true);
+  assert.equal(enabled.health.digestTriggers, 1);
+  assert.equal(enabled.health.recoveryTriggers, 1);
+
+  // Re-running installDailyDigestTrigger is idempotent (no duplicate triggers).
+  const secondInstall = view.context.installDailyDigestTrigger();
+  assert.equal(secondInstall.created, false);
+  assert.equal(secondInstall.triggerCount, 1);
+
+  // First send succeeds; second send on same day is suppressed by idempotency guard.
+  const firstSend = view.context.sendDailyBusinessDigest();
+  assert.equal(firstSend.sent, true);
+  assert.equal(view.sentMail.length, 1);
+  assert.equal(view.sentMail[0].to, 'hello@tarteelhouse.com');
+
+  const duplicateSend = view.context.sendDailyBusinessDigest();
+  assert.equal(duplicateSend.sent, false);
+  assert.equal(duplicateSend.reason, 'already_sent_today');
+  assert.equal(view.sentMail.length, 1);
+
+  // Disable rollback removes ONLY digest trigger and keeps retryFailedNotifications intact.
+  const disabled = view.context.disableDailyDigest();
+  assert.equal(disabled.enabled, false);
+  assert.equal(disabled.health.digestTriggers, 0);
+  assert.equal(disabled.health.recoveryTriggers, 1);
+});
+
+test('daily digest skips sending when MailApp daily quota is below minimum reserve', () => {
+  const now = Date.parse('2026-11-30T08:00:00Z');
+  const view = appFixture({ now, quota: 10, initialHeaders: BASE_HEADERS, initialRows: [makeRow()] });
+  view.context.enableDailyDigest();
+  const res = view.context.sendDailyBusinessDigest();
+  assert.equal(res.sent, false);
+  assert.equal(res.reason, 'low_quota');
+  assert.equal(view.sentMail.length, 0);
+});
+
+test('markConfirmedTestRows updates only blank/New lead target rows and preserves active customer statuses', () => {
+  const initialRows = [
+    makeRow({ status: '' }),             // Row 2: test row (blank -> Test / Internal)
+    makeRow({ status: 'New lead' }),     // Row 3: test row (New lead -> Test / Internal)
+    makeRow({ status: 'Enrolled' }),     // Row 4: active customer (MUST NOT be overwritten!)
+    makeRow({ status: 'New Lead' }),     // Row 5: untouched genuine lead
+  ];
+  const view = appFixture({ initialHeaders: BASE_HEADERS, initialRows });
+  const result = view.context.markConfirmedTestRows([2, 3, 4]);
+  assert.equal(result.updatedCount, 2);
+  assert.equal(result.skipped.length, 1);
+  assert.equal(result.skipped[0].reason, 'preserved_active_status');
+
+  const statusIdx = BASE_HEADERS.indexOf('status');
+  assert.equal(view.appendedRows[0][statusIdx], 'Test / Internal');
+  assert.equal(view.appendedRows[1][statusIdx], 'Test / Internal');
+  assert.equal(view.appendedRows[2][statusIdx], 'Enrolled');
+  assert.equal(view.appendedRows[3][statusIdx], 'New Lead');
+});
+
+test('booking doPost remains fully compatible after CRM columns are appended to Bookings headers', () => {
+  const view = appFixture({ initialHeaders: BASE_HEADERS });
+  const output = view.context.doPost({ parameter: validParameters({ heard_about: 'ai-assistant' }) });
+  assert.match(output.html, /request has been received/i);
+  assert.equal(view.appendedRows.length, 1);
+  const saved = view.appendedRows[0];
+  assert.equal(saved.length, BASE_HEADERS.length);
+  assert.equal(saved[BASE_HEADERS.indexOf('status')], 'New lead');
+  assert.equal(saved[BASE_HEADERS.indexOf('heard_about')], 'ai-assistant');
+  assert.equal(saved[BASE_HEADERS.indexOf('trial_date')], '');
+  assert.equal(saved[BASE_HEADERS.indexOf('package_selected')], '');
+  assert.equal(saved[BASE_HEADERS.indexOf('enrolled_date')], '');
+  assert.equal(saved[BASE_HEADERS.indexOf('lead_source_override')], '');
 });

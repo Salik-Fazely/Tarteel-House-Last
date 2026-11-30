@@ -12,9 +12,13 @@ This file documents the repository implementation, not current production health
 - `NotificationRecovery.gs` — notification queue, worker and owner helpers.
 - `ParentConfirmation.gs` — the parent's confirmation email and the founder's
   WhatsApp reply link.
+- `CrmOperations.gs` — additive, owner-run CRM columns, dropdown validation,
+  `TeacherCapacity` and `PipelineSummary` dashboard setup helpers.
+- `LeadDigest.gs` — fail-closed, PII-minimized daily internal BI digest and
+  `08:00 Europe/Madrid` trigger helpers.
 
-All four files are required in the same Apps Script project. This directory is
-the source of truth; copying only `Code.gs` will leave required helpers missing.
+All files in this directory belong to the same Apps Script project. This directory is
+the source of truth; copy every `.gs` file when updating the deployment.
 
 ## Setup reference (live deployment status must be confirmed)
 1. Open the booking Google Sheet.

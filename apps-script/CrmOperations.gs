@@ -1,13 +1,10 @@
 /**
  * Tarteel House — Lightweight CRM & Teacher Capacity operations.
  *
- * Strictly additive, owner-operated setup and reporting helpers for the
- * restricted Bookings workbook. None of these functions are called by doPost()
- * and none modify existing customer rows or booking intake behavior.
- *
- * Deployment note: Do NOT run setupCrmAndCapacitySheets() on production until
- * the owner has reviewed auditBookingsSheetMigration() output and approved
- * adding the four operational CRM columns and TeacherCapacity / PipelineSummary tabs.
+ * Strictly additive, reversible, idempotent, owner-operated setup and
+ * reporting helpers for the restricted Bookings workbook. None of these
+ * functions are called by doPost() and none overwrite existing customer rows
+ * or backend-managed columns.
  */
 
 const CRM_STATUS_VALUES = [
@@ -144,6 +141,15 @@ function detectHeaderDuplicates_(headers) {
 }
 
 /**
+ * Verifies that additive CRM headers never collide with backend-managed HEADERS.
+ */
+function crmHeaderCollisions_() {
+  return CRM_EXTRA_HEADERS.filter(function (name) {
+    return HEADERS.indexOf(name) !== -1;
+  });
+}
+
+/**
  * Identifies explicit or heuristic test/internal rows for reporting only.
  * Never alters sheet cells.
  */
@@ -253,12 +259,18 @@ function evaluateTeacherCapacity_(capacityRows, warningThreshold) {
   };
 }
 
+function resolveWorkbookId_(targetSpreadsheetId) {
+  const id = String(targetSpreadsheetId || CONFIG.SPREADSHEET_ID || '').trim();
+  if (!id) throw new Error('Spreadsheet ID is not configured.');
+  return id;
+}
+
 /**
- * Read-only pre-migration audit of the configured Bookings workbook.
+ * Read-only pre-migration audit of the configured (or staging) Bookings workbook.
  * Safe to run from the Apps Script editor at any time; performs zero writes.
  */
-function auditBookingsSheetMigration() {
-  const spreadsheet = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+function auditBookingsSheetMigration(targetSpreadsheetId) {
+  const spreadsheet = SpreadsheetApp.openById(resolveWorkbookId_(targetSpreadsheetId));
   const bookings = spreadsheet.getSheetByName(CONFIG.SHEET_NAME);
   if (!bookings) {
     const missing = { ok: false, error: 'Bookings sheet not found: ' + CONFIG.SHEET_NAME };
@@ -268,15 +280,22 @@ function auditBookingsSheetMigration() {
   const lastCol = bookings.getLastColumn();
   const lastRow = bookings.getLastRow();
   const headers = lastCol > 0 ? bookings.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+  const normalized = headers.map(function (h) { return String(h == null ? '' : h).trim(); });
   const duplicates = detectHeaderDuplicates_(headers);
+  const collisions = crmHeaderCollisions_();
+  const missingBackendHeaders = HEADERS.filter(function (name) {
+    return normalized.indexOf(name) === -1;
+  });
   const missingCrmHeaders = CRM_EXTRA_HEADERS.filter(function (name) {
-    return headers.indexOf(name) === -1;
+    return normalized.indexOf(name) === -1;
   });
   const report = {
-    ok: duplicates.length === 0,
+    ok: duplicates.length === 0 && collisions.length === 0,
     bookingsRows: Math.max(0, lastRow - 1),
     headerCount: headers.length,
     duplicateHeaders: duplicates,
+    crmHeaderCollisions: collisions,
+    missingBackendHeaders: missingBackendHeaders,
     missingCrmHeaders: missingCrmHeaders,
     hasTeacherCapacityTab: Boolean(spreadsheet.getSheetByName(CAPACITY_SHEET_NAME)),
     hasPipelineSummaryTab: Boolean(spreadsheet.getSheetByName(PIPELINE_SHEET_NAME))
@@ -287,45 +306,162 @@ function auditBookingsSheetMigration() {
 
 /**
  * Explicit owner-approved setup for the Lightweight CRM & Teacher Capacity tabs.
- * Non-destructive: preserves every existing booking row and refuses to run if
- * duplicate headers exist on the Bookings tab.
+ * Additive, reversible, and idempotent: preserves every existing booking row,
+ * never overwrites backend-managed columns, and refuses to run if duplicate
+ * headers exist on the Bookings tab.
  */
-function setupCrmAndCapacitySheets() {
-  const spreadsheet = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
-  const bookings = spreadsheet.getSheetByName(CONFIG.SHEET_NAME);
-  if (!bookings) throw new Error('Bookings tab not found: ' + CONFIG.SHEET_NAME);
-
-  const lastCol = bookings.getLastColumn();
-  const existingHeaders = lastCol > 0 ? bookings.getRange(1, 1, 1, lastCol).getValues()[0] : [];
-  const duplicates = detectHeaderDuplicates_(existingHeaders);
-  if (duplicates.length > 0) {
-    throw new Error(
-      'Duplicate header(s) detected in Bookings row 1 (' +
-      duplicates.map(function (d) { return d.header + ' at cols ' + d.columns.join(','); }).join('; ') +
-      '). Verify trailing duplicate columns are empty and remove duplicate header labels before running migration.'
-    );
+function setupCrmAndCapacitySheets(targetSpreadsheetId) {
+  const collisions = crmHeaderCollisions_();
+  if (collisions.length > 0) {
+    throw new Error('CRM header collision with backend-managed HEADERS: ' + collisions.join(', '));
   }
 
-  const missingHeaders = CRM_EXTRA_HEADERS.filter(function (name) {
-    return existingHeaders.indexOf(name) === -1;
-  });
-  if (missingHeaders.length > 0) {
-    const startCol = existingHeaders.length + 1;
-    bookings.getRange(1, startCol, 1, missingHeaders.length).setValues([missingHeaders]).setFontWeight('bold');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const spreadsheet = SpreadsheetApp.openById(resolveWorkbookId_(targetSpreadsheetId));
+    const bookings = spreadsheet.getSheetByName(CONFIG.SHEET_NAME);
+    if (!bookings) throw new Error('Bookings tab not found: ' + CONFIG.SHEET_NAME);
+
+    ensureHeaders_(bookings);
+
+    const lastCol = bookings.getLastColumn();
+    const existingHeaders = lastCol > 0 ? bookings.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+    const duplicates = detectHeaderDuplicates_(existingHeaders);
+    if (duplicates.length > 0) {
+      throw new Error(
+        'Duplicate header(s) detected in Bookings row 1 (' +
+        duplicates.map(function (d) { return d.header + ' at cols ' + d.columns.join(','); }).join('; ') +
+        '). Verify trailing duplicate columns are empty and remove duplicate header labels before running migration.'
+      );
+    }
+
+    const normalized = existingHeaders.map(function (h) { return String(h == null ? '' : h).trim(); });
+    const missingHeaders = CRM_EXTRA_HEADERS.filter(function (name) {
+      return normalized.indexOf(name) === -1;
+    });
+    if (missingHeaders.length > 0) {
+      const startCol = existingHeaders.length + 1;
+      bookings.getRange(1, startCol, 1, missingHeaders.length).setValues([missingHeaders]).setFontWeight('bold');
+      SpreadsheetApp.flush();
+    }
+
+    const updatedHeaders = bookings.getRange(1, 1, 1, bookings.getLastColumn()).getValues()[0]
+      .map(function (h) { return String(h == null ? '' : h).trim(); });
+    applyBookingsCrmValidation_(bookings, updatedHeaders);
+    applyBookingsConditionalFormatting_(bookings, updatedHeaders);
+
+    const capacitySheet = ensureTeacherCapacityTab_(spreadsheet);
+    const pipelineSheet = ensurePipelineSummaryTab_(spreadsheet, updatedHeaders);
+    SpreadsheetApp.flush();
+
+    const result = {
+      headerCount: updatedHeaders.length,
+      addedHeaders: missingHeaders,
+      teacherCapacityCreated: capacitySheet.created,
+      pipelineSummaryCreated: pipelineSheet.created,
+      idempotentNoOp: missingHeaders.length === 0 && !capacitySheet.created && !pipelineSheet.created
+    };
+    console.log(JSON.stringify(result, null, 2));
+    return result;
+  } finally {
+    lock.releaseLock();
   }
+}
 
-  const updatedHeaders = bookings.getRange(1, 1, 1, bookings.getLastColumn()).getValues()[0];
-  applyBookingsCrmValidation_(bookings, updatedHeaders);
+/**
+ * Safely marks explicitly verified test/internal rows as "Test / Internal"
+ * without deleting any record or overwriting already-triaged customer rows.
+ * Logs exact { row, previousStatus, newStatus } for reversible auditing (zero PII).
+ */
+function markConfirmedTestRows(rowNumbers, targetSpreadsheetId) {
+  if (!Array.isArray(rowNumbers) || rowNumbers.length === 0) {
+    throw new Error('Provide an explicit array of confirmed test/internal row numbers.');
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const spreadsheet = SpreadsheetApp.openById(resolveWorkbookId_(targetSpreadsheetId));
+    const bookings = spreadsheet.getSheetByName(CONFIG.SHEET_NAME);
+    if (!bookings) throw new Error('Bookings tab not found: ' + CONFIG.SHEET_NAME);
 
-  const capacitySheet = ensureTeacherCapacityTab_(spreadsheet);
-  const pipelineSheet = ensurePipelineSummaryTab_(spreadsheet, updatedHeaders);
-  SpreadsheetApp.flush();
+    const lastCol = bookings.getLastColumn();
+    const lastRow = bookings.getLastRow();
+    const headers = bookings.getRange(1, 1, 1, lastCol).getValues()[0]
+      .map(function (h) { return String(h == null ? '' : h).trim(); });
+    const statusCol = headers.indexOf('status') + 1;
+    if (statusCol <= 0) throw new Error('status column not found.');
 
-  return {
-    addedHeaders: missingHeaders,
-    teacherCapacityCreated: capacitySheet.created,
-    pipelineSummaryCreated: pipelineSheet.created
+    const changes = [];
+    const skipped = [];
+    rowNumbers.forEach(function (rowNum) {
+      const r = Number(rowNum);
+      if (!Number.isInteger(r) || r < 2 || r > lastRow) {
+        skipped.push({ row: rowNum, reason: 'out_of_range' });
+        return;
+      }
+      const cell = bookings.getRange(r, statusCol);
+      const current = String(cell.getValue() == null ? '' : cell.getValue()).trim();
+      const lower = current.toLowerCase();
+      if (lower === 'test / internal') {
+        skipped.push({ row: r, reason: 'already_marked' });
+        return;
+      }
+      if (lower !== '' && lower !== 'new lead') {
+        skipped.push({ row: r, reason: 'preserved_active_status', currentStatus: current });
+        return;
+      }
+      cell.setValue('Test / Internal');
+      changes.push({ row: r, previousStatus: current, newStatus: 'Test / Internal' });
+    });
+    if (changes.length > 0) SpreadsheetApp.flush();
+    const summary = { updatedCount: changes.length, changes: changes, skipped: skipped };
+    console.log(JSON.stringify(summary, null, 2));
+    return summary;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Convenience helper for the 10 verified non-customer historical rows on live Bookings
+ * (Rows 2-7, 9-10 founder tests; Row 16 .test dummy; Row 23 v9 verification row).
+ * Leaves all 12 genuine external family inquiries untouched.
+ */
+function markInitialVerifiedTestRows() {
+  return markConfirmedTestRows([2, 3, 4, 5, 6, 7, 9, 10, 16, 23]);
+}
+
+/**
+ * Runs a full additive + idempotency + digest-preview verification against an
+ * external staging workbook configured via Script Property TH_STAGING_SPREADSHEET_ID.
+ * Refuses to run if unset or equal to CONFIG.SPREADSHEET_ID.
+ */
+function testMigrationOnStaging() {
+  const props = PropertiesService.getScriptProperties();
+  const stagingId = String(props.getProperty('TH_STAGING_SPREADSHEET_ID') || '').trim();
+  if (!stagingId || stagingId === String(CONFIG.SPREADSHEET_ID || '').trim()) {
+    throw new Error('Set Script Property TH_STAGING_SPREADSHEET_ID to a non-production staging spreadsheet ID first.');
+  }
+  const preAudit = auditBookingsSheetMigration(stagingId);
+  const firstRun = setupCrmAndCapacitySheets(stagingId);
+  const secondRun = setupCrmAndCapacitySheets(stagingId);
+  const postAudit = auditBookingsSheetMigration(stagingId);
+  const digestPreview = previewDailyBusinessDigest(stagingId);
+  const summary = {
+    preAuditOk: preAudit.ok,
+    firstRun: firstRun,
+    secondRunIdempotent: secondRun.idempotentNoOp === true,
+    postAuditOk: postAudit.ok,
+    postHeaderCount: postAudit.headerCount,
+    hasTeacherCapacityTab: postAudit.hasTeacherCapacityTab,
+    hasPipelineSummaryTab: postAudit.hasPipelineSummaryTab,
+    digestSubject: digestPreview.subject,
+    digestGenuineCount: digestPreview.metrics.genuineCount,
+    digestTestCount: digestPreview.metrics.testOrInternalCount
   };
+  console.log(JSON.stringify(summary, null, 2));
+  return summary;
 }
 
 function applyBookingsCrmValidation_(sheet, headers) {
@@ -347,6 +483,40 @@ function applyBookingsCrmValidation_(sheet, headers) {
   });
 }
 
+function applyBookingsConditionalFormatting_(sheet, headers) {
+  if (typeof SpreadsheetApp === 'undefined' || !SpreadsheetApp.newConditionalFormatRule ||
+      typeof sheet.getConditionalFormatRules !== 'function') {
+    return;
+  }
+  if (sheet.getConditionalFormatRules().length > 0) return;
+
+  const statusCol = headers.indexOf('status') + 1;
+  if (statusCol <= 0) return;
+  const statusRange = sheet.getRange(2, statusCol, 1000, 1);
+
+  const rules = [
+    SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo('Test / Internal')
+      .setBackground('#F3F4F6')
+      .setFontColor('#6B7280')
+      .setRanges([statusRange])
+      .build(),
+    SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo('Enrolled')
+      .setBackground('#E8F3EC')
+      .setFontColor('#1E4D3B')
+      .setRanges([statusRange])
+      .build(),
+    SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo('Follow-up Required')
+      .setBackground('#FEF3C7')
+      .setFontColor('#92400E')
+      .setRanges([statusRange])
+      .build()
+  ];
+  sheet.setConditionalFormatRules(rules);
+}
+
 function ensureTeacherCapacityTab_(spreadsheet) {
   let sheet = spreadsheet.getSheetByName(CAPACITY_SHEET_NAME);
   if (sheet) return { sheet: sheet, created: false };
@@ -365,7 +535,7 @@ function ensureTeacherCapacityTab_(spreadsheet) {
       '=IF(ISNUMBER(C' + rowNum + '),MAX(0,C' + rowNum + '-N(D' + rowNum + ')),"")',
       '',
       '',
-      'Enter confirmed weekly_slot_capacity and active_weekly_lessons manually.'
+      'Leave blank until confirmed; update weekly_slot_capacity and active_weekly_lessons manually.'
     ];
   });
   sheet.getRange(2, 1, rows.length, CAPACITY_HEADERS.length).setValues(rows);
@@ -378,7 +548,6 @@ function ensureTeacherCapacityTab_(spreadsheet) {
     sheet.getRange(2, 6, rows.length, 1).setDataValidation(acceptingRule);
   }
 
-  // Language capacity summary block (rows 8-12) using native spreadsheet formulas.
   const langSummary = [
     ['Language', 'Teachers', 'Remaining Weekly Slots', 'Bottleneck Watch (<=2 slots)'],
     ['English', '=COUNTIF(B2:B5,"*English*")', '=SUMIF(B2:B5,"*English*",E2:E5)', '=IF(COUNTIFS(B2:B5,"*English*",C2:C5,">0")=0,"UNCONFIRMED",IF(C9<=2,"BOTTLENECK","OK"))'],
@@ -407,27 +576,46 @@ function ensurePipelineSummaryTab_(spreadsheet, bookingHeaders) {
   if (sheet) return { sheet: sheet, created: false };
 
   sheet = spreadsheet.insertSheet(PIPELINE_SHEET_NAME);
+  const tsCol = columnLetter_(bookingHeaders.indexOf('timestamp') + 1);
   const statusCol = columnLetter_(bookingHeaders.indexOf('status') + 1);
   const langCol = columnLetter_(bookingHeaders.indexOf('session_language') + 1);
+  const heardCol = columnLetter_(bookingHeaders.indexOf('heard_about') + 1);
   const pkgCol = columnLetter_(bookingHeaders.indexOf('package_selected') + 1);
   const b = CONFIG.SHEET_NAME;
+  const nonEmpty = b + '!' + tsCol + '2:' + tsCol + ',"<>"';
+  const notTest = b + '!' + statusCol + '2:' + statusCol + ',"<>Test / Internal"';
 
   const summaryRows = [
-    ['Pipeline Stage', 'Count'],
-    ['New Lead (incl. legacy blank)', '=COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"New Lead")+COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"New lead")'],
+    ['Pipeline Stage (Genuine Leads)', 'Count'],
+    ['Total Genuine Inquiries', '=COUNTIFS(' + nonEmpty + ',' + notTest + ')'],
+    ['New Lead (incl. legacy New lead & blank)', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + statusCol + '2:' + statusCol + ',"New Lead")+COUNTIFS(' + nonEmpty + ',' + b + '!' + statusCol + '2:' + statusCol + ',"")'],
     ['Contacted', '=COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"Contacted")'],
     ['Trial Scheduled', '=COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"Trial Scheduled")'],
     ['Trial Completed', '=COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"Trial Completed")'],
     ['Follow-up Required', '=COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"Follow-up Required")'],
     ['Enrolled', '=COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"Enrolled")'],
     ['Lost', '=COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"Lost")'],
-    ['Test / Internal (Excluded)', '=COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"Test / Internal")'],
+    ['Test / Internal (Excluded from KPIs)', '=COUNTIF(' + b + '!' + statusCol + '2:' + statusCol + ',"Test / Internal")'],
+    ['', ''],
+    ['Conversion Metrics (Genuine Leads)', 'Rate'],
+    ['Trial Booking Rate (Trials Reached / Genuine)', '=IF(B2=0,"Insufficient status data",TEXT((B5+B6+B7+B8)/B2,"0.0%"))'],
+    ['Trial-to-Enrolled Rate (Enrolled / Completed+Follow-up+Enrolled)', '=IF((B6+B7+B8)=0,"Insufficient status data",TEXT(B8/(B6+B7+B8),"0.0%"))'],
+    ['Closed Win Rate (Enrolled / Enrolled+Lost)', '=IF((B8+B9)=0,"Insufficient status data",TEXT(B8/(B8+B9),"0.0%"))'],
     ['', ''],
     ['Genuine Language Demand (Excl. Test / Internal)', 'Count'],
-    ['English', '=COUNTIFS(' + b + '!' + langCol + '2:' + langCol + ',"english",' + b + '!' + statusCol + '2:' + statusCol + ',"<>Test / Internal")'],
-    ['Persian', '=COUNTIFS(' + b + '!' + langCol + '2:' + langCol + ',"persian",' + b + '!' + statusCol + '2:' + statusCol + ',"<>Test / Internal")'],
-    ['Turkish', '=COUNTIFS(' + b + '!' + langCol + '2:' + langCol + ',"turkish",' + b + '!' + statusCol + '2:' + statusCol + ',"<>Test / Internal")'],
-    ['Arabic', '=COUNTIFS(' + b + '!' + langCol + '2:' + langCol + ',"arabic",' + b + '!' + statusCol + '2:' + statusCol + ',"<>Test / Internal")'],
+    ['English', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + langCol + '2:' + langCol + ',"english",' + notTest + ')'],
+    ['Persian', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + langCol + '2:' + langCol + ',"persian",' + notTest + ')'],
+    ['Turkish', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + langCol + '2:' + langCol + ',"turkish",' + notTest + ')'],
+    ['Arabic', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + langCol + '2:' + langCol + ',"arabic",' + notTest + ')'],
+    ['', ''],
+    ['Genuine Acquisition Sources (heard_about)', 'Count'],
+    ['ai-assistant', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + heardCol + '2:' + heardCol + ',"ai-assistant",' + notTest + ')'],
+    ['search-engine', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + heardCol + '2:' + heardCol + ',"search-engine",' + notTest + ')'],
+    ['friend-or-family', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + heardCol + '2:' + heardCol + ',"friend-or-family",' + notTest + ')'],
+    ['mosque-or-community', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + heardCol + '2:' + heardCol + ',"mosque-or-community",' + notTest + ')'],
+    ['social-media', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + heardCol + '2:' + heardCol + ',"social-media",' + notTest + ')'],
+    ['other', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + heardCol + '2:' + heardCol + ',"other",' + notTest + ')'],
+    ['Not recorded (pre-field historical)', '=COUNTIFS(' + nonEmpty + ',' + b + '!' + heardCol + '2:' + heardCol + ',"",' + notTest + ')'],
     ['', ''],
     ['Enrolled Packages', 'Count'],
     ['Starter (6)', '=COUNTIF(' + b + '!' + pkgCol + '2:' + pkgCol + ',"Starter (6)")'],
@@ -436,9 +624,9 @@ function ensurePipelineSummaryTab_(spreadsheet, bookingHeaders) {
   ];
 
   sheet.getRange(1, 1, summaryRows.length, 2).setValues(summaryRows);
-  sheet.getRange(1, 1, 1, 2).setFontWeight('bold');
-  sheet.getRange(11, 1, 1, 2).setFontWeight('bold');
-  sheet.getRange(17, 1, 1, 2).setFontWeight('bold');
+  [1, 12, 17, 23, 32].forEach(function (headerRow) {
+    sheet.getRange(headerRow, 1, 1, 2).setFontWeight('bold');
+  });
   sheet.setFrozenRows(1);
   return { sheet: sheet, created: true };
 }

@@ -3,7 +3,7 @@
  *
  * Fail-closed design: sends ZERO emails unless Script Property
  * TH_DAILY_DIGEST_ENABLED is explicitly set to "true" AND the owner installs
- * the time-driven trigger via installDailyDigestTrigger().
+ * the daily time-driven trigger via enableDailyDigest() / installDailyDigestTrigger().
  *
  * Privacy rule: emails ONLY CONFIG.NOTIFICATION_EMAIL (internal staff) and
  * NEVER includes parent names, child names, parent emails, WhatsApp numbers,
@@ -13,6 +13,8 @@
 
 const DAILY_DIGEST_POLICY = {
   enabledProperty: 'TH_DAILY_DIGEST_ENABLED',
+  lastSentDateProperty: 'TH_DAILY_DIGEST_LAST_SENT_DATE',
+  timezone: 'Europe/Madrid',
   overdueContactHours: 36,
   capacityWarningThreshold: 2,
   minRemainingQuota: 15,
@@ -29,7 +31,10 @@ function parseIsoOrDate_(value) {
   return Number.isFinite(ms) ? new Date(ms) : null;
 }
 
-function formatUtcDate_(ms) {
+function formatMadridDate_(ms) {
+  if (typeof Utilities !== 'undefined' && typeof Utilities.formatDate === 'function') {
+    return Utilities.formatDate(new Date(ms), DAILY_DIGEST_POLICY.timezone, 'yyyy-MM-dd');
+  }
   return new Date(ms).toISOString().slice(0, 10);
 }
 
@@ -67,7 +72,7 @@ function formatPercent_(numerator, denominator) {
  */
 function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, nowMs, workbookUrl) {
   const now = typeof nowMs === 'number' ? nowMs : Date.now();
-  const todayStr = formatUtcDate_(now);
+  const todayStr = formatMadridDate_(now);
   const cutoff24h = now - 24 * 3600 * 1000;
   const cutoff7d = now - 7 * 24 * 3600 * 1000;
   const cutoff30d = now - 30 * 24 * 3600 * 1000;
@@ -89,6 +94,7 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
 
   let genuineCount = 0;
   let testOrInternalCount = 0;
+  let blankHistoricalStatusCount = 0;
 
   (bookingRows || []).forEach(function (rawValues, index) {
     const rowNumber = index + 2;
@@ -105,7 +111,9 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
     }
 
     genuineCount += 1;
-    const status = normalizeCrmStatus_(record.status);
+    const rawStatus = String(record.status == null ? '' : record.status).trim();
+    if (!rawStatus) blankHistoricalStatusCount += 1;
+    const status = normalizeCrmStatus_(rawStatus);
     stageCounts[status] = (stageCounts[status] || 0) + 1;
 
     const language = normalizeSessionLanguage_(record.session_language);
@@ -131,9 +139,10 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
       country: country,
       ageBand: ageBand,
       status: status,
+      rawStatusBlank: !rawStatus,
       assignedTeacher: String(record.assigned_teacher || '').trim() || 'Unassigned',
-      trialDate: trialDate ? formatUtcDate_(trialDate.getTime()) : '',
-      followUpDate: followUpDate ? formatUtcDate_(followUpDate.getTime()) : ''
+      trialDate: trialDate ? formatMadridDate_(trialDate.getTime()) : '',
+      followUpDate: followUpDate ? formatMadridDate_(followUpDate.getTime()) : ''
     };
 
     if (createdAt && createdAt.getTime() >= cutoff24h) {
@@ -148,7 +157,7 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
     } else if (status === 'Trial Scheduled') {
       scheduledTrials.push(pointer);
     } else if (status === 'Trial Completed' || status === 'Follow-up Required') {
-      const due = !followUpDate || formatUtcDate_(followUpDate.getTime()) <= todayStr;
+      const due = !followUpDate || formatMadridDate_(followUpDate.getTime()) <= todayStr;
       if (due) awaitingFollowUp.push(pointer);
     } else if (status === 'Enrolled') {
       if (enrolledDate && enrolledDate.getTime() >= cutoff7d) enrolledLast7d.push(pointer);
@@ -165,7 +174,7 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
   const closedOutcomes = (stageCounts['Enrolled'] || 0) + (stageCounts['Lost'] || 0);
 
   const lines = [
-    'Tarteel House — Daily Business Intelligence Digest (' + todayStr + ')',
+    'Tarteel House — Daily Business Intelligence Digest (' + todayStr + ', ' + DAILY_DIGEST_POLICY.timezone + ')',
     '====================================================================',
     'Privacy notice: Internal aggregate summary only (no parent/child PII).',
     workbookUrl ? 'Open Bookings Sheet: ' + workbookUrl : '',
@@ -177,10 +186,10 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
         }).join('\n')
       : '   - No new genuine inquiries in the last 24 hours.',
     '',
-    '2. LEADS AWAITING FIRST CONTACT: ' + awaitingContact.length + ' (Overdue >' + DAILY_DIGEST_POLICY.overdueContactHours + 'h: ' + overdueContact.length + ')',
+    '2. LEADS AWAITING FIRST CONTACT: ' + awaitingContact.length + ' (Overdue >' + DAILY_DIGEST_POLICY.overdueContactHours + 'h: ' + overdueContact.length + (blankHistoricalStatusCount ? '; Legacy blank status: ' + blankHistoricalStatusCount : '') + ')',
     overdueContact.length
       ? overdueContact.map(function (p) {
-          return '   - [OVERDUE ' + p.ageHours + 'h] Row ' + p.row + ' | ' + p.language + ' | ' + p.country + ' | Ages ' + p.ageBand;
+          return '   - [OVERDUE ' + p.ageHours + 'h] Row ' + p.row + ' | ' + p.language + ' | ' + p.country + ' | Ages ' + p.ageBand + (p.rawStatusBlank ? ' (status blank)' : '');
         }).join('\n')
       : '   - No leads overdue past ' + DAILY_DIGEST_POLICY.overdueContactHours + ' hours.',
     '',
@@ -209,8 +218,8 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
     '',
     '7. CONVERSION & DEMAND SNAPSHOT (Genuine leads: ' + genuineCount + '; Excluded test/internal: ' + testOrInternalCount + '):',
     '   - Trial booking rate (Trials reached / Genuine leads): ' + formatPercent_(trialsReached, genuineCount),
-    '   - Trial-to-enrolled rate (Enrolled / Completed trials + Enrolled): ' + formatPercent_(stageCounts['Enrolled'] || 0, completedOutcomes),
-    '   - Closed win rate (Enrolled / Enrolled + Lost): ' + formatPercent_(stageCounts['Enrolled'] || 0, closedOutcomes),
+    '   - Trial-to-enrolled rate (Enrolled / Completed+Follow-up+Enrolled): ' + formatPercent_(stageCounts['Enrolled'] || 0, completedOutcomes),
+    '   - Closed win rate (Enrolled / Enrolled+Lost): ' + formatPercent_(stageCounts['Enrolled'] || 0, closedOutcomes),
     '   - Languages: ' + formatCountSummary_(languageCounts),
     '   - Countries: ' + formatCountSummary_(countryCounts),
     '   - Acquisition sources: ' + formatCountSummary_(sourceCounts)
@@ -223,6 +232,7 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
     metrics: {
       genuineCount: genuineCount,
       testOrInternalCount: testOrInternalCount,
+      blankHistoricalStatusCount: blankHistoricalStatusCount,
       newLast24h: newLast24h.length,
       awaitingContact: awaitingContact.length,
       overdueContact: overdueContact.length,
@@ -239,8 +249,9 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
   };
 }
 
-function readDigestInputs_() {
-  const spreadsheet = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+function readDigestInputs_(targetSpreadsheetId) {
+  const workbookId = resolveWorkbookId_(targetSpreadsheetId);
+  const spreadsheet = SpreadsheetApp.openById(workbookId);
   const bookings = spreadsheet.getSheetByName(CONFIG.SHEET_NAME);
   if (!bookings) throw new Error('Bookings sheet not found: ' + CONFIG.SHEET_NAME);
 
@@ -264,15 +275,15 @@ function readDigestInputs_() {
     bookingHeaders: bookingHeaders,
     bookingRows: bookingRows,
     capacityRows: capacityRows,
-    workbookUrl: 'https://docs.google.com/spreadsheets/d/' + CONFIG.SPREADSHEET_ID + '/edit'
+    workbookUrl: 'https://docs.google.com/spreadsheets/d/' + workbookId + '/edit'
   };
 }
 
 /**
  * Read-only preview of today's digest. Sends zero emails and performs zero writes.
  */
-function previewDailyBusinessDigest() {
-  const inputs = readDigestInputs_();
+function previewDailyBusinessDigest(targetSpreadsheetId) {
+  const inputs = readDigestInputs_(targetSpreadsheetId);
   const digest = buildDailyBusinessDigest_(
     inputs.bookingHeaders,
     inputs.bookingRows,
@@ -287,13 +298,21 @@ function previewDailyBusinessDigest() {
 /**
  * Sends the daily internal BI digest to CONFIG.NOTIFICATION_EMAIL only if:
  * 1) Script Property TH_DAILY_DIGEST_ENABLED === "true" (fail-closed default)
- * 2) MailApp daily quota remains safely above DAILY_DIGEST_POLICY.minRemainingQuota
+ * 2) Today's digest (Europe/Madrid) has not already been sent (duplicate guard)
+ * 3) MailApp daily quota remains safely above DAILY_DIGEST_POLICY.minRemainingQuota
  */
 function sendDailyBusinessDigest() {
   const props = PropertiesService.getScriptProperties();
   const enabled = String(props.getProperty(DAILY_DIGEST_POLICY.enabledProperty) || '').trim().toLowerCase() === 'true';
   if (!enabled) {
     return { sent: false, reason: 'disabled' };
+  }
+
+  const now = Date.now();
+  const todayStr = formatMadridDate_(now);
+  const lastSent = String(props.getProperty(DAILY_DIGEST_POLICY.lastSentDateProperty) || '').trim();
+  if (lastSent === todayStr) {
+    return { sent: false, reason: 'already_sent_today', date: todayStr };
   }
 
   const quota = MailApp.getRemainingDailyQuota();
@@ -306,33 +325,43 @@ function sendDailyBusinessDigest() {
     inputs.bookingHeaders,
     inputs.bookingRows,
     inputs.capacityRows,
-    Date.now(),
+    now,
     inputs.workbookUrl
   );
 
-  MailApp.sendEmail({
-    to: CONFIG.NOTIFICATION_EMAIL,
-    subject: digest.subject,
-    body: digest.body
-  });
+  // Record sent date before MailApp to fail safe against duplicate delivery if retried.
+  props.setProperty(DAILY_DIGEST_POLICY.lastSentDateProperty, todayStr);
+  try {
+    MailApp.sendEmail({
+      to: CONFIG.NOTIFICATION_EMAIL,
+      subject: digest.subject,
+      body: digest.body
+    });
+  } catch (mailError) {
+    props.deleteProperty(DAILY_DIGEST_POLICY.lastSentDateProperty);
+    throw mailError;
+  }
   return { sent: true, date: digest.date, metrics: digest.metrics };
 }
 
 /**
- * Explicit owner helper to install ONE daily time-driven trigger at 08:00
- * without affecting retryFailedNotifications or any unrelated trigger.
+ * Explicit owner helper to install ONE daily time-driven trigger at ~08:00
+ * Europe/Madrid without affecting retryFailedNotifications or any other trigger.
  */
 function installDailyDigestTrigger() {
   const existing = ScriptApp.getProjectTriggers().filter(function (trigger) {
     return trigger.getHandlerFunction() === 'sendDailyBusinessDigest';
   });
   if (existing.length > 0) return { created: false, triggerCount: existing.length };
-  ScriptApp.newTrigger('sendDailyBusinessDigest')
+  const builder = ScriptApp.newTrigger('sendDailyBusinessDigest')
     .timeBased()
     .everyDays(1)
-    .atHour(DAILY_DIGEST_POLICY.triggerHour)
-    .create();
-  return { created: true, triggerCount: 1 };
+    .atHour(DAILY_DIGEST_POLICY.triggerHour);
+  if (typeof builder.inTimezone === 'function') {
+    builder.inTimezone(DAILY_DIGEST_POLICY.timezone);
+  }
+  builder.create();
+  return { created: true, triggerCount: 1, timezone: DAILY_DIGEST_POLICY.timezone, hour: DAILY_DIGEST_POLICY.triggerHour };
 }
 
 /**
@@ -347,4 +376,47 @@ function removeDailyDigestTrigger() {
     }
   });
   return { removed: removed };
+}
+
+/**
+ * Owner-authorized activation helper: sets TH_DAILY_DIGEST_ENABLED="true" and
+ * ensures exactly one 08:00 Europe/Madrid trigger exists (preserving all other triggers).
+ */
+function enableDailyDigest() {
+  PropertiesService.getScriptProperties().setProperty(DAILY_DIGEST_POLICY.enabledProperty, 'true');
+  const triggerResult = installDailyDigestTrigger();
+  const health = getDailyDigestHealth();
+  return { enabled: true, trigger: triggerResult, health: health };
+}
+
+/**
+ * Owner rollback helper: sets TH_DAILY_DIGEST_ENABLED="false" and removes
+ * only sendDailyBusinessDigest triggers. Leaves retryFailedNotifications intact.
+ */
+function disableDailyDigest() {
+  PropertiesService.getScriptProperties().setProperty(DAILY_DIGEST_POLICY.enabledProperty, 'false');
+  const removed = removeDailyDigestTrigger();
+  const health = getDailyDigestHealth();
+  return { enabled: false, removed: removed.removed, health: health };
+}
+
+/**
+ * Read-only status check for the daily digest and preserved recovery trigger.
+ */
+function getDailyDigestHealth() {
+  const props = PropertiesService.getScriptProperties();
+  const triggers = ScriptApp.getProjectTriggers();
+  const digestTriggers = triggers.filter(function (t) { return t.getHandlerFunction() === 'sendDailyBusinessDigest'; }).length;
+  const recoveryTriggers = triggers.filter(function (t) { return t.getHandlerFunction() === 'retryFailedNotifications'; }).length;
+  const health = {
+    enabled: String(props.getProperty(DAILY_DIGEST_POLICY.enabledProperty) || '').trim().toLowerCase() === 'true',
+    lastSentDate: String(props.getProperty(DAILY_DIGEST_POLICY.lastSentDateProperty) || ''),
+    digestTriggers: digestTriggers,
+    recoveryTriggers: recoveryTriggers,
+    remainingQuota: MailApp.getRemainingDailyQuota(),
+    timezone: DAILY_DIGEST_POLICY.timezone,
+    targetHour: DAILY_DIGEST_POLICY.triggerHour
+  };
+  console.log(JSON.stringify(health, null, 2));
+  return health;
 }
