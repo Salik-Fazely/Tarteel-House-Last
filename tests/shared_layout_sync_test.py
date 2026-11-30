@@ -102,11 +102,11 @@ CORE_METADATA = {
         "https://www.tarteelhouse.com/about/",
     ),
     "book-trial/index.html": (
-        "Book a Free Quran Trial Class | Tarteel House",
+        "Free 40-Min Online Quran Trial Class (Ages 5–16) | Tarteel House",
         "https://www.tarteelhouse.com/book-trial/",
     ),
     "pricing/index.html": (
-        "Online Quran Classes Pricing (€16–€20) | Tarteel House",
+        "Online Quran Classes Pricing (€16–€20, No Monthly Lock-In) | Tarteel House",
         "https://www.tarteelhouse.com/pricing/",
     ),
     "teachers/index.html": (
