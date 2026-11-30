@@ -33,6 +33,65 @@
     persian: 'persian',
   };
 
+  const COUNTRY_MAP = {
+    germany: 'Germany',
+    de: 'Germany',
+    deutschland: 'Germany',
+    france: 'France',
+    fr: 'France',
+    netherlands: 'Netherlands',
+    nl: 'Netherlands',
+    belgium: 'Belgium',
+    be: 'Belgium',
+    sweden: 'Sweden',
+    se: 'Sweden',
+    norway: 'Norway',
+    no: 'Norway',
+    denmark: 'Denmark',
+    dk: 'Denmark',
+    switzerland: 'Switzerland',
+    ch: 'Switzerland',
+    austria: 'Austria',
+    at: 'Austria',
+    'united kingdom': 'United Kingdom',
+    uk: 'United Kingdom',
+    gb: 'United Kingdom',
+    ireland: 'Ireland',
+    ie: 'Ireland',
+    spain: 'Spain',
+    es: 'Spain',
+    italy: 'Italy',
+    it: 'Italy',
+    canada: 'Canada',
+    ca: 'Canada',
+    'united states': 'United States',
+    'united states of america': 'United States',
+    us: 'United States',
+    usa: 'United States',
+    australia: 'Australia',
+    au: 'Australia',
+    other: 'Other',
+  };
+
+  const COUNTRY_PHONE_PLACEHOLDERS = {
+    Germany: '+49 170 000 0000',
+    France: '+33 6 00 00 00 00',
+    Netherlands: '+31 6 0000 0000',
+    Belgium: '+32 470 00 00 00',
+    Sweden: '+46 70 000 00 00',
+    Norway: '+47 400 00 000',
+    Denmark: '+45 20 00 00 00',
+    Switzerland: '+41 79 000 00 00',
+    Austria: '+43 660 000 0000',
+    'United Kingdom': '+44 7700 000000',
+    Ireland: '+353 85 000 0000',
+    Spain: '+34 600 000 000',
+    Italy: '+39 320 000 0000',
+    Canada: '+1 (416) 000-0000',
+    'United States': '+1 (555) 000-0000',
+    Australia: '+61 400 000 000',
+  };
+
   const COPY = {
     en: {
       successPath: '/success/',
@@ -180,6 +239,44 @@
     }
   }
 
+  function preselectCountry(win, doc) {
+    try {
+      const raw = new URL(win.location.href).searchParams.get('country');
+      let canonical = raw ? COUNTRY_MAP[raw.trim().toLowerCase()] : null;
+      if (!raw && typeof doc.referrer === 'string' && doc.referrer) {
+        const ref = new URL(doc.referrer);
+        if (ref.origin === win.location.origin) {
+          if (ref.pathname === '/online-quran-classes-for-kids-in-germany/' ||
+              ref.pathname === '/online-quran-classes-for-kids-in-germany') {
+            canonical = 'Germany';
+          } else if (ref.pathname === '/online-quran-classes-for-kids-in-the-us/' ||
+              ref.pathname === '/online-quran-classes-for-kids-in-the-us') {
+            canonical = 'United States';
+          }
+        }
+      }
+      if (!canonical) return;
+      const select = doc.getElementById('country');
+      if (!select) return;
+      const options = Array.from(select.options || []);
+      if (options.some(option => option.value === canonical)) {
+        select.value = canonical;
+      }
+    } catch (error) {
+      // Ignore malformed query strings or referrers.
+    }
+  }
+
+  function sanitizeWhatsappValue(raw) {
+    return String(raw == null ? '' : raw)
+      .replace(/[\u06f0-\u06f9]/g, ch => String(ch.charCodeAt(0) - 0x06f0))
+      .replace(/[\u0660-\u0669]/g, ch => String(ch.charCodeAt(0) - 0x0660))
+      .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+      .replace(/[\u00a0\u2000-\u200a\u202f]/g, ' ')
+      .replace(/\uff0b/g, '+')
+      .replace(/[.\u2010-\u2014\u2212]/g, '-');
+  }
+
   function init(win, doc) {
     if (!win || !doc) return;
 
@@ -193,6 +290,7 @@
     }
 
     preselectLanguage(win, doc);
+    preselectCountry(win, doc);
 
     const trialForm = doc.getElementById('trial-form');
     if (!trialForm) return;
@@ -203,7 +301,9 @@
     const submitBtn = trialForm.querySelector('button[type="submit"]');
     const initialSubmitText = submitBtn ? submitBtn.textContent.trim() : copy.defaultSubmit;
     const preferredDayInputs = Array.from(trialForm.querySelectorAll('input[name="preferred_days"]'));
+    const countrySelect = doc.getElementById('country');
     const whatsappInput = doc.getElementById('whatsapp');
+    const defaultWhatsappPlaceholder = whatsappInput ? (whatsappInput.placeholder || '') : '';
     const pendingFieldGroups = Array.from(trialForm.querySelectorAll('.form-group-section, .form-consent'));
     const initialInertStates = pendingFieldGroups.map(group => Boolean(group.inert));
     const responseFrame = doc.getElementById('trial-booking-response');
@@ -264,9 +364,23 @@
       preferredDayInputs[0].setCustomValidity(hasSelectedDay ? '' : copy.chooseDayError);
     }
 
+    function syncWhatsappPlaceholder() {
+      if (!whatsappInput || !countrySelect) return;
+      whatsappInput.placeholder =
+        COUNTRY_PHONE_PLACEHOLDERS[countrySelect.value] || defaultWhatsappPlaceholder;
+    }
+
+    function normalizeWhatsappInput() {
+      if (!whatsappInput) return;
+      const sanitized = sanitizeWhatsappValue(whatsappInput.value);
+      if (sanitized !== whatsappInput.value) {
+        whatsappInput.value = sanitized;
+      }
+    }
+
     function syncWhatsappValidity() {
       if (!whatsappInput) return;
-      const raw = whatsappInput.value;
+      const raw = sanitizeWhatsappValue(whatsappInput.value);
       const value = raw.trim();
       const normalized = value.replace(/[ ()-]/g, '').replace(/^00/, '+');
       const valid = raw.length <= 40 && !/[\u0000-\u001f\u007f]/.test(raw) &&
@@ -312,15 +426,28 @@
     });
     syncPreferredDaysValidity();
 
+    if (countrySelect) {
+      countrySelect.addEventListener('change', syncWhatsappPlaceholder);
+      syncWhatsappPlaceholder();
+    }
+
     if (whatsappInput) {
       whatsappInput.addEventListener('input', syncWhatsappValidity);
-      whatsappInput.addEventListener('change', syncWhatsappValidity);
+      whatsappInput.addEventListener('blur', () => {
+        normalizeWhatsappInput();
+        syncWhatsappValidity();
+      });
+      whatsappInput.addEventListener('change', () => {
+        normalizeWhatsappInput();
+        syncWhatsappValidity();
+      });
       syncWhatsappValidity();
     }
 
     trialForm.addEventListener('submit', event => {
       setFormStatus('');
       if (formHelp) formHelp.hidden = true;
+      normalizeWhatsappInput();
       syncPreferredDaysValidity();
       syncWhatsappValidity();
 
@@ -360,9 +487,12 @@
 
   return {
     COPY,
+    COUNTRY_PHONE_PLACEHOLDERS,
     init,
     isAllowedResponseOrigin,
     localizeServerError,
+    preselectCountry,
     resolveLanguage,
+    sanitizeWhatsappValue,
   };
 }));

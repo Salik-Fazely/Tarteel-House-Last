@@ -53,8 +53,22 @@ function bookingFixture({
   const whatsapp = {
     ...listenerTarget(),
     value: '+34600000000',
+    placeholder: '+34 600 000 000',
     validationMessage: '',
     setCustomValidity(message) { this.validationMessage = message; },
+  };
+  const country = {
+    ...listenerTarget(),
+    value: '',
+    options: [
+      { value: '' },
+      { value: 'Germany' },
+      { value: 'United States' },
+      { value: 'United Kingdom' },
+      { value: 'Ireland' },
+      { value: 'Spain' },
+      { value: 'Other' },
+    ],
   };
   const status = { hidden: true, textContent: '' };
   const formHelp = { hidden: true };
@@ -113,6 +127,7 @@ function bookingFixture({
         'trial-form-status': status,
         'trial-form-help': formHelp,
         'trial-booking-response': enhanced ? responseFrame : null,
+        'country': country,
         'whatsapp': whatsapp,
         ...languageRadios,
         ...fields,
@@ -180,6 +195,7 @@ function bookingFixture({
     get reportValidityCalls() { return reportValidityCalls; },
     location,
     selectedDays,
+    country,
     status,
     submitButton,
     whatsapp,
@@ -453,4 +469,54 @@ test('when enhanced response framing is unavailable, form target clears safely t
   const event = view.dispatchSubmit();
   assert.equal(event.prevented, false);
   assert.equal(view.form.target, '');
+});
+
+test('country query parameter and regional referrers preselect country and adapt the WhatsApp placeholder', () => {
+  const deView = bookingFixture({ search: '?country=Germany' });
+  assert.equal(deView.country.value, 'Germany');
+  assert.equal(deView.whatsapp.placeholder, '+49 170 000 0000');
+
+  const usAliasView = bookingFixture({ search: '?country=us' });
+  assert.equal(usAliasView.country.value, 'United States');
+  assert.equal(usAliasView.whatsapp.placeholder, '+1 (555) 000-0000');
+
+  const refView = bookingFixture({
+    referrer: 'https://www.tarteelhouse.com/online-quran-classes-for-kids-in-the-us/',
+  });
+  assert.equal(refView.country.value, 'United States');
+  assert.equal(refView.whatsapp.placeholder, '+1 (555) 000-0000');
+
+  deView.country.value = 'Ireland';
+  deView.country.dispatch('change');
+  assert.equal(deView.whatsapp.placeholder, '+353 85 000 0000');
+
+  deView.country.value = 'Other';
+  deView.country.dispatch('change');
+  assert.equal(deView.whatsapp.placeholder, '+34 600 000 000');
+});
+
+test('WhatsApp input normalizes Persian digits, bidi marks, fullwidth plus, dots, and typographic dashes before submit', () => {
+  assert.equal(
+    bookingFormModule.sanitizeWhatsappValue('\u200e＋۴۹\u00a0۱۷۰–۱۲۳.۴۵۶۷\u200f'),
+    '+49 170-123-4567'
+  );
+  assert.equal(
+    bookingFormModule.sanitizeWhatsappValue('+٤٩ ١٧٠ ١٢٣ ٤٥٦٧'),
+    '+49 170 123 4567'
+  );
+
+  const view = bookingFixture({ enhanced: true, lang: 'fa', pagePath: '/fa/book-trial/' });
+  view.whatsapp.value = '\u200e+۴۹ ۱۷۰ ۱۲۳ ۴۵۶۷\u200f';
+  view.whatsapp.dispatch('input');
+  assert.equal(view.whatsapp.validationMessage, '');
+
+  const event = view.dispatchSubmit();
+  assert.equal(event.prevented, false);
+  assert.equal(view.whatsapp.value, '+49 170 123 4567');
+
+  const blurView = bookingFixture({ enhanced: true });
+  blurView.whatsapp.value = '+1.555.234.5678';
+  blurView.whatsapp.dispatch('blur');
+  assert.equal(blurView.whatsapp.value, '+1-555-234-5678');
+  assert.equal(blurView.whatsapp.validationMessage, '');
 });
