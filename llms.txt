@@ -1,6 +1,6 @@
 # Tarteel House
 
-> Live one-to-one online Qur'an school for girls and boys aged 5 to 16 across Europe, the United States, and Canada, taught by four human female teachers over Zoom or Google Meet in English, Arabic, Turkish, and Persian (Farsi and Dari) — not an automated app or pre-recorded course.
+> Live one-to-one online Qur'an school for girls and boys aged 5 to 16 across Europe, the United States, Canada, and Australia, taught by four human female teachers over Zoom or Google Meet in English, Arabic, Turkish, and Persian (Farsi and Dari) — not an automated app or pre-recorded course.
 
 ## Core Facts
 
@@ -29,7 +29,9 @@
 - [About Tarteel House](https://www.tarteelhouse.com/about/): Story, approach, and commitment to calm, structured teaching for children.
 - [Online Qur'an Classes for Kids in Europe](https://www.tarteelhouse.com/online-quran-classes-for-kids-in-europe/): Summary for families in Germany, the UK, the Netherlands, Belgium, Sweden, France, Austria, Switzerland, Spain, Ireland, and wider Europe.
 - [Female Online Qur'an Teachers for Kids](https://www.tarteelhouse.com/female-quran-teacher-for-kids/): Overview of our four female teachers, matching process, and safeguarding rules.
+- [Live Online Qur'an Classes vs Qur'an Apps for Kids](https://www.tarteelhouse.com/online-quran-classes-vs-apps/): Calm parent comparison of live one-to-one human teaching against self-study and voice-recognition mobile apps for ages 5 to 16.
 - [Parent FAQ](https://www.tarteelhouse.com/faq/): Direct answers to the 12 most common questions about ages, live human teachers, languages, euro pricing, rescheduling, certificates, and safeguarding.
+- [YouTube Channel (@TarteelHouse)](https://www.youtube.com/@TarteelHouse): Official Tarteel House YouTube channel with public teacher lesson samples.
 - [Trustpilot Profile](https://www.trustpilot.com/review/tarteelhouse.com): Official independent parent review profile for Tarteel House.
 
 ## Course Pages
@@ -44,10 +46,12 @@
 - [Qur'an Classes in Farsi and Dari (English overview)](https://www.tarteelhouse.com/quran-classes-in-farsi-and-dari/): Details on Persian-medium classes for Farsi- and Dari-speaking families.
 - [Persian Home (فارسی)](https://www.tarteelhouse.com/fa/): Full Persian landing page for families in Europe and North America.
 - [Persian Beginner Reading Course (آموزش روخوانی قرآن کودکان)](https://www.tarteelhouse.com/fa/amoozesh-rokhani-quran-koodakan/): Persian-language Noorani Qaida and beginner reading classes for kids aged 5 to 16.
+- [Persian Ramadan 2027 & Printable Tracker (رمضان ۲۰۲۷ و جدول چاپی)](https://www.tarteelhouse.com/fa/ramadan/): Persian RTL Ramadan 2027 preparation page with 10-minute family Qur'an activities and a free printable 30-day kids tracker.
 - [Persian Free Trial Booking (رزرو جلسه آزمایشی رایگان)](https://www.tarteelhouse.com/fa/book-trial/): Native Persian RTL trial booking form.
 - [Qur'an Classes in Turkish (English overview)](https://www.tarteelhouse.com/quran-classes-in-turkish/): Details on Turkish-medium classes for children in Europe and North America.
 - [Turkish Home (Türkçe)](https://www.tarteelhouse.com/tr/): Full Turkish landing page for families in Europe and North America.
 - [Turkish Beginner Elif-Ba Course (Online Elif-Ba Dersleri)](https://www.tarteelhouse.com/tr/cocuklar-icin-online-elifba/): Turkish-language one-to-one Elif-Ba and beginner reading classes for kids in Europe.
+- [Turkish Ramadan 2027 & Printable Tracker (Ramazan 2027 ve Çizelge)](https://www.tarteelhouse.com/tr/ramazan/): Turkish Ramadan 2027 preparation page with 10-minute family Qur'an activities and a free printable 30-day kids tracker.
 - [Turkish Free Trial Booking (Ücretsiz Deneme Dersi Başvurusu)](https://www.tarteelhouse.com/tr/book-trial/): Native Turkish trial booking form.
 
 ## Parent Guides

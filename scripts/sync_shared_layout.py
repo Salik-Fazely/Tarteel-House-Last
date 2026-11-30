@@ -187,6 +187,13 @@ PAGE_CONFIGS = (
         footer_variant="fa_sub",
     ),
     PageConfig(
+        "fa/ramadan/index.html",
+        None,
+        language="fa",
+        header_variant="fa_sub",
+        footer_variant="fa_sub",
+    ),
+    PageConfig(
         "fa/success/index.html",
         None,
         language="fa",
@@ -217,6 +224,11 @@ PAGE_CONFIGS = (
         "online-quran-classes-for-kids-in-europe/index.html",
         None,
         whatsapp_message="Hello, I have a question about online Quran classes for my child in Europe.",
+    ),
+    PageConfig(
+        "online-quran-classes-vs-apps/index.html",
+        None,
+        whatsapp_message="Hello, I have a question about live one-to-one online Quran classes for my child.",
     ),
     PageConfig(
         "pricing/index.html",
@@ -284,6 +296,13 @@ PAGE_CONFIGS = (
     ),
     PageConfig(
         "tr/cocuklar-icin-online-elifba/index.html",
+        None,
+        language="tr",
+        header_variant="tr_sub",
+        footer_variant="tr_sub",
+    ),
+    PageConfig(
+        "tr/ramazan/index.html",
         None,
         language="tr",
         header_variant="tr_sub",

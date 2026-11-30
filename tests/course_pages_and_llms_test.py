@@ -48,11 +48,43 @@ class CoursePagesAndLlmsTests(unittest.TestCase):
                 self.assertNotIn("guarantee", lower)
 
     def test_03_ramadan_page_has_printable_four_week_tracker(self):
-        html = read("ramadan-quran-classes-for-kids/index.html")
-        self.assertIn('id="ramadan-tracker"', html)
-        self.assertIn('id="print-ramadan-tracker"', html)
-        self.assertIn("@media print", html)
-        self.assertEqual(30, html.count("&#x2610;"))
+        for relative in (
+            "ramadan-quran-classes-for-kids/index.html",
+            "fa/ramadan/index.html",
+            "tr/ramazan/index.html",
+        ):
+            with self.subTest(page=relative):
+                html = read(relative)
+                self.assertIn('id="ramadan-tracker"', html)
+                self.assertIn('id="print-ramadan-tracker"', html)
+                self.assertIn("@media print", html)
+                self.assertEqual(30, html.count("&#x2610;"))
+
+        fa_ramadan = read("fa/ramadan/index.html")
+        self.assertIn("رؤیت هلال ماه", fa_ramadan)
+        self.assertIn("پیش‌بینی می‌شود", fa_ramadan)
+        for forbidden in ("تخفیف", "stripe", "paypal", "iban"):
+            self.assertNotIn(forbidden, fa_ramadan.lower())
+
+        tr_ramazan = read("tr/ramazan/index.html")
+        self.assertIn("hilalin görülmesine", tr_ramazan)
+        self.assertIn("beklenmektedir", tr_ramazan)
+        for forbidden in ("indirim", "kampanya", "stripe", "paypal", "iban"):
+            self.assertNotIn(forbidden, tr_ramazan.lower())
+
+    def test_05_live_classes_vs_apps_page_disambiguates_cleanly(self):
+        html = read("online-quran-classes-vs-apps/index.html")
+        lower = html.lower()
+        self.assertEqual(1, html.count("<h1"))
+        self.assertIn('href="/book-trial/"', html)
+        self.assertIn("40-minute", lower)
+        self.assertIn("valid for one year", lower)
+        self.assertRegex(lower, r"normally.{0,30}within two days")
+        self.assertIn("if a parent is unavailable or does not want a meeting", lower)
+        self.assertIn("live one-to-one online", lower)
+        self.assertIn("not an automated mobile app", lower)
+        self.assertNotIn("tarteel ai", lower)
+        self.assertNotIn("guarantee", lower)
 
     def test_04_llms_txt_matches_commercial_facts_and_lists_course_urls(self):
         llms = read("llms.txt")

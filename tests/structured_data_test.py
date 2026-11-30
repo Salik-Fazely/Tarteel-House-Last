@@ -29,6 +29,7 @@ BREADCRUMB_PAGES = {
     "quran-memorization-for-kids/index.html": "/quran-memorization-for-kids/",
     "ramadan-quran-classes-for-kids/index.html": "/ramadan-quran-classes-for-kids/",
     "online-quran-classes-for-kids-in-europe/index.html": "/online-quran-classes-for-kids-in-europe/",
+    "online-quran-classes-vs-apps/index.html": "/online-quran-classes-vs-apps/",
     "female-quran-teacher-for-kids/index.html": "/female-quran-teacher-for-kids/",
     "faq/index.html": "/faq/",
 }
@@ -142,6 +143,7 @@ class StructuredDataTests(unittest.TestCase):
             [
                 "https://www.instagram.com/tarteelhouse/",
                 "https://www.trustpilot.com/review/tarteelhouse.com",
+                "https://www.youtube.com/@TarteelHouse",
             ],
             organization["sameAs"],
         )
@@ -217,8 +219,10 @@ class StructuredDataTests(unittest.TestCase):
         localized_breadcrumbs = (
             ("fa/book-trial/index.html", "/fa/", "/fa/book-trial/"),
             ("fa/amoozesh-rokhani-quran-koodakan/index.html", "/fa/", "/fa/amoozesh-rokhani-quran-koodakan/"),
+            ("fa/ramadan/index.html", "/fa/", "/fa/ramadan/"),
             ("tr/book-trial/index.html", "/tr/", "/tr/book-trial/"),
             ("tr/cocuklar-icin-online-elifba/index.html", "/tr/", "/tr/cocuklar-icin-online-elifba/"),
+            ("tr/ramazan/index.html", "/tr/", "/tr/ramazan/"),
         )
         for relative, parent_path, url_path in localized_breadcrumbs:
             with self.subTest(page=relative):
@@ -232,7 +236,9 @@ class StructuredDataTests(unittest.TestCase):
 
         for relative, expected_lang, trial_url in (
             ("fa/amoozesh-rokhani-quran-koodakan/index.html", "fa", BASE + "/fa/book-trial/"),
+            ("fa/ramadan/index.html", "fa", BASE + "/fa/book-trial/"),
             ("tr/cocuklar-icin-online-elifba/index.html", "tr", BASE + "/tr/book-trial/"),
+            ("tr/ramazan/index.html", "tr", BASE + "/tr/book-trial/"),
         ):
             with self.subTest(course=relative):
                 course = node(relative, "Course")
@@ -249,6 +255,24 @@ class StructuredDataTests(unittest.TestCase):
                 self.assertEqual("120", offers["Starter: 6 lessons"]["price"])
                 self.assertEqual("220", offers["Steady: 12 lessons"]["price"])
                 self.assertEqual("400", offers["Committed: 25 lessons"]["price"])
+
+    def test_10_teachers_page_publishes_video_objects_for_public_teacher_samples(self):
+        videos = [item for item in nodes("teachers/index.html") if has_type(item, "VideoObject")]
+        self.assertEqual(4, len(videos))
+        embed_urls = [video["embedUrl"] for video in videos]
+        self.assertEqual(
+            [
+                "https://www.youtube-nocookie.com/embed/iUMB3pKzS_A",
+                "https://www.youtube-nocookie.com/embed/iurgyXOzqFU",
+                "https://www.youtube-nocookie.com/embed/OtaIpKZpbMM",
+                "https://www.youtube-nocookie.com/embed/fOzc2cM5Twk",
+            ],
+            embed_urls,
+        )
+        for video in videos:
+            self.assertEqual(ORGANIZATION_ID, video["publisher"]["@id"])
+            self.assertTrue(video["uploadDate"].startswith("2026-"))
+            self.assertTrue(video["thumbnailUrl"].startswith("https://i.ytimg.com/vi/"))
 
 
 if __name__ == "__main__":

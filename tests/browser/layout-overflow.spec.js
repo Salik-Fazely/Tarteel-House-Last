@@ -17,13 +17,16 @@ const PAGES = [
   '/quran-memorization-for-kids/',
   '/ramadan-quran-classes-for-kids/',
   '/online-quran-classes-for-kids-in-europe/',
+  '/online-quran-classes-vs-apps/',
   '/female-quran-teacher-for-kids/',
   '/faq/',
   '/fa/book-trial/',
   '/fa/amoozesh-rokhani-quran-koodakan/',
+  '/fa/ramadan/',
   '/fa/success/',
   '/tr/book-trial/',
   '/tr/cocuklar-icin-online-elifba/',
+  '/tr/ramazan/',
   '/tr/success/',
 ];
 const WIDTHS = [320, 390, 940, 1280];

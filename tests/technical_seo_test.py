@@ -30,12 +30,14 @@ PAGES = {
     "/fa/": "fa/index.html",
     "/fa/amoozesh-rokhani-quran-koodakan/": "fa/amoozesh-rokhani-quran-koodakan/index.html",
     "/fa/book-trial/": "fa/book-trial/index.html",
+    "/fa/ramadan/": "fa/ramadan/index.html",
     "/fa/success/": "fa/success/index.html",
     "/faq/": "faq/index.html",
     "/female-quran-teacher-for-kids/": "female-quran-teacher-for-kids/index.html",
     "/how-it-works/": "how-it-works/index.html",
     "/noorani-qaida-classes-for-kids/": "noorani-qaida-classes-for-kids/index.html",
     "/online-quran-classes-for-kids-in-europe/": "online-quran-classes-for-kids-in-europe/index.html",
+    "/online-quran-classes-vs-apps/": "online-quran-classes-vs-apps/index.html",
     "/pricing/": "pricing/index.html",
     "/quran-classes-in-farsi-and-dari/": "quran-classes-in-farsi-and-dari/index.html",
     "/quran-classes-in-turkish/": "quran-classes-in-turkish/index.html",
@@ -49,6 +51,7 @@ PAGES = {
     "/tr/": "tr/index.html",
     "/tr/book-trial/": "tr/book-trial/index.html",
     "/tr/cocuklar-icin-online-elifba/": "tr/cocuklar-icin-online-elifba/index.html",
+    "/tr/ramazan/": "tr/ramazan/index.html",
     "/tr/success/": "tr/success/index.html",
 }
 NOINDEX_SUCCESS_PATHS = {"/success/", "/fa/success/", "/tr/success/"}
@@ -231,9 +234,11 @@ class TechnicalSeoTests(unittest.TestCase):
             "/fa/": default_image,
             "/fa/amoozesh-rokhani-quran-koodakan/": default_image,
             "/fa/book-trial/": default_image,
+            "/fa/ramadan/": default_image,
             "/tr/": default_image,
             "/tr/book-trial/": default_image,
             "/tr/cocuklar-icin-online-elifba/": default_image,
+            "/tr/ramazan/": default_image,
             "/quran-classes-in-farsi-and-dari/": default_image,
             "/quran-classes-in-turkish/": default_image,
             "/noorani-qaida-classes-for-kids/": default_image,
@@ -241,6 +246,7 @@ class TechnicalSeoTests(unittest.TestCase):
             "/quran-memorization-for-kids/": default_image,
             "/ramadan-quran-classes-for-kids/": default_image,
             "/online-quran-classes-for-kids-in-europe/": default_image,
+            "/online-quran-classes-vs-apps/": default_image,
             "/female-quran-teacher-for-kids/": default_image,
             "/faq/": default_image,
             **ARTICLES,
@@ -372,7 +378,7 @@ class TechnicalSeoTests(unittest.TestCase):
                     parsed_pages[target_url].alternates,
                     f"{canonical} ({lang_code}) -> {target_url} hreflang mismatch",
                 )
-        self.assertGreaterEqual(clusters_checked, 9)
+        self.assertGreaterEqual(clusters_checked, 12)
 
     def test_changed_html_remains_structurally_balanced(self):
         for relative in PAGES.values():
