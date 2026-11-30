@@ -60,6 +60,9 @@ function appFixture({ appendError, mailError, openError, digestError, propertyEr
     getLastRow() { return appendedRows.length + 1; },
     getRange(row = 1, column = 1, rowCount = 1, columnCount = 1) {
       return {
+        getValue() {
+          return this.getValues()[0][0];
+        },
         getValues() {
           return [headers, ...appendedRows].slice(row - 1, row - 1 + rowCount)
             .map(values => Array.from({ length: columnCount }, (_, index) => values[column - 1 + index] ?? ''));
@@ -126,7 +129,10 @@ function appFixture({ appendError, mailError, openError, digestError, propertyEr
         openedIds.push(id);
         if (openError) throw openError;
         return {
-          getSheetByName() { return sheet; },
+          getSheetByName(name) {
+            if (name === 'TeacherCapacity' || name === 'PipelineSummary') return null;
+            return sheet;
+          },
           insertSheet() { return sheet; },
         };
       },
@@ -154,10 +160,17 @@ function appFixture({ appendError, mailError, openError, digestError, propertyEr
       deleteProperty(key) { if (propertyError) throw propertyError; properties.delete(key); return this; },
     }; } },
     ScriptApp: {
-      getProjectTriggers() { return triggers; },
+      getProjectTriggers() { return triggers.slice(); },
+      deleteTrigger(target) {
+        const idx = triggers.indexOf(target);
+        if (idx !== -1) triggers.splice(idx, 1);
+      },
       newTrigger(handler) { return { timeBased() { return this; },
         everyMinutes(minutes) { this.minutes = minutes; return this; },
-        create() { const trigger = { getHandlerFunction() { return handler; } }; triggers.push(trigger); return trigger; },
+        everyDays(days) { this.days = days; return this; },
+        atHour(hour) { this.hour = hour; return this; },
+        inTimezone(timezone) { this.timezone = timezone; return this; },
+        create() { const trigger = { getHandlerFunction() { return handler; }, hour: this.hour, timezone: this.timezone }; triggers.push(trigger); return trigger; },
       }; },
     },
   };

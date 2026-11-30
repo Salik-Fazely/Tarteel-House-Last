@@ -290,24 +290,33 @@ function ensureHeaders_(sheet) {
     sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
     sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
     sheet.setFrozenRows(1);
+    SpreadsheetApp.flush();
     return;
   }
 
   const existing = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  const normalizedExisting = existing.map(function (h) {
+    return String(h == null ? '' : h).trim();
+  });
   const missing = HEADERS.filter(function (h) {
-    return existing.indexOf(h) === -1;
+    return normalizedExisting.indexOf(h) === -1;
   });
 
   if (missing.length) {
     sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
     sheet.getRange(1, 1, 1, lastCol + missing.length).setFontWeight('bold');
+    SpreadsheetApp.flush();
   }
   if (sheet.getFrozenRows() < 1) sheet.setFrozenRows(1);
 }
 
 function appendRow_(sheet, params, fingerprint) {
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const row = headers.map(function (h) {
+  const seen = {};
+  const row = headers.map(function (rawHeader) {
+    const h = String(rawHeader == null ? '' : rawHeader).trim();
+    if (!h || seen[h]) return '';
+    seen[h] = true;
     if (h === 'timestamp')        return new Date();
     if (h === 'status')           return 'New lead';
     if (h === 'assigned_teacher') return '';
@@ -640,6 +649,12 @@ function escapeHtml_(value) {
 // dropdown, then click Run.
 // ---------------------------------------------------------------------------
 function initializeSheet() {
-  const sheet = getOrCreateSheet_();
-  ensureHeaders_(sheet);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = getOrCreateSheet_();
+    ensureHeaders_(sheet);
+  } finally {
+    lock.releaseLock();
+  }
 }
