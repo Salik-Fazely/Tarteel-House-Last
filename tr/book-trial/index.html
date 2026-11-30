@@ -221,6 +221,7 @@
                 <option value="Italy">İtalya</option>
                 <option value="Canada">Kanada</option>
                 <option value="United States">ABD</option>
+                <option value="Australia">Avustralya</option>
                 <option value="Other">Diğer</option>
               </select>
             </div>
@@ -298,6 +299,27 @@
                 placeholder="örn. çocuğum ilk derste biraz çekingen olabilir veya Elif-Ba ile başlamak istiyoruz"
               ></textarea>
             </div>
+
+            <fieldset class="form-field choice-fieldset">
+              <legend class="form-label">
+                Bizi nereden duydunuz?
+                <span class="form-label-note">(isteğe bağlı)</span>
+              </legend>
+              <div class="chip-group">
+                <input type="radio" class="chip-control" id="heard-about-ai" name="heard_about" value="ai-assistant" />
+                <label class="chip" for="heard-about-ai">ChatGPT veya başka bir yapay zekâ asistanı</label>
+                <input type="radio" class="chip-control" id="heard-about-search" name="heard_about" value="search-engine" />
+                <label class="chip" for="heard-about-search">Google veya başka bir arama motoru</label>
+                <input type="radio" class="chip-control" id="heard-about-friend" name="heard_about" value="friend-or-family" />
+                <label class="chip" for="heard-about-friend">Arkadaş veya aile tavsiyesi</label>
+                <input type="radio" class="chip-control" id="heard-about-community" name="heard_about" value="mosque-or-community" />
+                <label class="chip" for="heard-about-community">Cami veya topluluk</label>
+                <input type="radio" class="chip-control" id="heard-about-social" name="heard_about" value="social-media" />
+                <label class="chip" for="heard-about-social">Sosyal medya</label>
+                <input type="radio" class="chip-control" id="heard-about-other" name="heard_about" value="other" />
+                <label class="chip" for="heard-about-other">Diğer</label>
+              </div>
+            </fieldset>
           </div>
 
           <div class="form-consent">

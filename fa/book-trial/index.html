@@ -231,6 +231,7 @@
                 <option value="Italy">ایتالیا</option>
                 <option value="Canada">کانادا</option>
                 <option value="United States">آمریکا</option>
+                <option value="Australia">استرالیا</option>
                 <option value="Other">کشور دیگر</option>
               </select>
             </div>
@@ -308,6 +309,27 @@
                 placeholder="مثلاً فرزندم در ابتدا کمی خجالتی است، یا لهجه دری / فارسی را ترجیح می‌دهیم"
               ></textarea>
             </div>
+
+            <fieldset class="form-field choice-fieldset">
+              <legend class="form-label">
+                چگونه با ما آشنا شدید؟
+                <span class="form-label-note">(اختیاری)</span>
+              </legend>
+              <div class="chip-group">
+                <input type="radio" class="chip-control" id="heard-about-ai" name="heard_about" value="ai-assistant" />
+                <label class="chip" for="heard-about-ai">ChatGPT یا دستیار هوش مصنوعی دیگر</label>
+                <input type="radio" class="chip-control" id="heard-about-search" name="heard_about" value="search-engine" />
+                <label class="chip" for="heard-about-search">گوگل یا موتور جستجوی دیگر</label>
+                <input type="radio" class="chip-control" id="heard-about-friend" name="heard_about" value="friend-or-family" />
+                <label class="chip" for="heard-about-friend">دوستان یا خانواده</label>
+                <input type="radio" class="chip-control" id="heard-about-community" name="heard_about" value="mosque-or-community" />
+                <label class="chip" for="heard-about-community">مسجد یا جامعه محلی</label>
+                <input type="radio" class="chip-control" id="heard-about-social" name="heard_about" value="social-media" />
+                <label class="chip" for="heard-about-social">شبکه‌های اجتماعی</label>
+                <input type="radio" class="chip-control" id="heard-about-other" name="heard_about" value="other" />
+                <label class="chip" for="heard-about-other">سایر موارد</label>
+              </div>
+            </fieldset>
           </div>
 
           <div class="form-consent">
