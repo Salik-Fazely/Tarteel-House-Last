@@ -27,7 +27,7 @@ def public_pages():
 class AnalyticsEventsStaticTests(unittest.TestCase):
     def test_all_public_pages_load_the_shared_module_once_after_consent(self):
         pages = public_pages()
-        self.assertEqual(36, len(pages))
+        self.assertEqual(38, len(pages))
 
         for page in pages:
             source = page.read_text(encoding="utf-8")
@@ -54,11 +54,11 @@ class AnalyticsEventsStaticTests(unittest.TestCase):
             self.assertNotIn(excluded, source)
 
     def test_success_page_has_no_conversion_event(self):
-        source = (ROOT / "success/index.html").read_text(encoding="utf-8")
-
-        for event_name in APPROVED_EVENTS:
-            self.assertNotIn(event_name, source)
-        self.assertNotIn("gtag(", source)
+        for relative in ("success/index.html", "fa/success/index.html", "tr/success/index.html"):
+            source = (ROOT / relative).read_text(encoding="utf-8")
+            for event_name in APPROVED_EVENTS:
+                self.assertNotIn(event_name, source, relative)
+            self.assertNotIn("gtag(", source, relative)
 
 
 if __name__ == "__main__":

@@ -155,3 +155,80 @@ for (const locale of [
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+for (const flow of [
+  {
+    lang: 'fa',
+    bookingPath: '/fa/book-trial/',
+    successPath: '/fa/success/',
+    acceptLabel: 'پذیرش سنجش',
+    expectedDir: 'rtl',
+    expectedSuccessHeading: 'درخواست شما ثبت شد',
+    expectedRateLimitPattern: /تعداد درخواست/,
+  },
+  {
+    lang: 'tr',
+    bookingPath: '/tr/book-trial/',
+    successPath: '/tr/success/',
+    acceptLabel: 'Ölçümü kabul et',
+    expectedDir: null,
+    expectedSuccessHeading: 'Başvurunuz bize ulaştı',
+    expectedRateLimitPattern: /Çok fazla yeni başvuru/,
+  },
+]) {
+  test(`${flow.lang.toUpperCase()} booking completes on localized success page with receipt-verified GA4 conversion and no ?booking= leakage`, async ({ page }) => {
+    await page.goto(`${flow.bookingPath}?qa_reset=1&qa_mode=success&qa_pixel=stub`);
+    if (flow.expectedDir) {
+      await expect(page.locator('html')).toHaveAttribute('dir', flow.expectedDir);
+    }
+    await page.getByRole('button', { name: flow.acceptLabel, exact: true }).click();
+    await page.locator('#child-name').fill('QA Child');
+    await page.locator('#child-age').selectOption('8');
+    await page.locator('label[for="quran-level-beginner"]').click();
+    await page.locator('#parent-name').fill('QA Parent');
+    await page.locator('#country').selectOption('Germany');
+    await page.locator('#email').fill('qa.parent@example.invalid');
+    await page.locator('#whatsapp').fill('+49 170 000 0000');
+    await page.locator('label[for="preferred-day-mon"]').click();
+    await page.locator('label[for="preferred-time-afternoon"]').click();
+    await page.locator('#city-region').fill('Berlin');
+    await page.locator('#consent').check();
+
+    await page.locator('#trial-form button[type="submit"]').click();
+    await expect(page).toHaveURL(new RegExp(`${flow.successPath}$`));
+    await expect(page.locator('h1')).toContainText(flow.expectedSuccessHeading);
+    if (flow.expectedDir) {
+      await expect(page.locator('html')).toHaveAttribute('dir', flow.expectedDir);
+    }
+
+    const qaEvents = await page.evaluate(() => JSON.parse(sessionStorage.getItem('qa.events') || '[]'));
+    const confirmed = qaEvents.filter(
+      entry => entry.sink === 'ga4' && entry.args[0] === 'event' && entry.args[1] === 'trial_booking_confirmed'
+    );
+    expect(confirmed.map(entry => entry.args[2])).toEqual([
+      { source_path: flow.successPath, page_language: flow.lang },
+    ]);
+    const configs = qaEvents.filter(entry => entry.sink === 'ga4' && entry.args[0] === 'config');
+    expect(configs.every(entry => !JSON.stringify(entry.args).includes('booking='))).toBe(true);
+  });
+
+  test(`${flow.lang.toUpperCase()} booking displays localized error text when Apps Script returns rate-limit`, async ({ page }) => {
+    await page.goto(`${flow.bookingPath}?qa_reset=1&qa_mode=rate-limit&qa_pixel=stub`);
+    await page.locator('#child-name').fill('QA Child');
+    await page.locator('#child-age').selectOption('8');
+    await page.locator('label[for="quran-level-beginner"]').click();
+    await page.locator('#parent-name').fill('QA Parent');
+    await page.locator('#country').selectOption('Germany');
+    await page.locator('#email').fill('qa.parent@example.invalid');
+    await page.locator('#whatsapp').fill('+49 170 000 0000');
+    await page.locator('label[for="preferred-day-mon"]').click();
+    await page.locator('label[for="preferred-time-afternoon"]').click();
+    await page.locator('#city-region').fill('Berlin');
+    await page.locator('#consent').check();
+
+    await page.locator('#trial-form button[type="submit"]').click();
+    await expect(page.locator('#trial-form-status')).toBeVisible();
+    await expect(page.locator('#trial-form-status')).toHaveText(flow.expectedRateLimitPattern);
+    await expect(page.locator('#trial-form-help')).toBeVisible();
+  });
+}

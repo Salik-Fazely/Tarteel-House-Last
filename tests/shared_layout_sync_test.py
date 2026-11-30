@@ -33,6 +33,7 @@ EXPECTED_COMPLETE_PAGES = (
     "fa/index.html",
     "fa/amoozesh-rokhani-quran-koodakan/index.html",
     "fa/book-trial/index.html",
+    "fa/success/index.html",
     "faq/index.html",
     "female-quran-teacher-for-kids/index.html",
     "how-it-works/index.html",
@@ -51,6 +52,7 @@ EXPECTED_COMPLETE_PAGES = (
     "tr/index.html",
     "tr/book-trial/index.html",
     "tr/cocuklar-icin-online-elifba/index.html",
+    "tr/success/index.html",
 )
 
 REDIRECT_STUBS = (
@@ -373,9 +375,11 @@ class SharedLayoutSyncTests(unittest.TestCase):
                 "fa/index.html": ("fa", "fa"),
                 "fa/amoozesh-rokhani-quran-koodakan/index.html": ("fa_sub", "fa_sub"),
                 "fa/book-trial/index.html": ("fa_sub", "fa_sub"),
+                "fa/success/index.html": ("fa_sub", "fa_no_prebooking_contact"),
                 "tr/index.html": ("tr", "tr"),
                 "tr/book-trial/index.html": ("tr_sub", "tr_sub"),
                 "tr/cocuklar-icin-online-elifba/index.html": ("tr_sub", "tr_sub"),
+                "tr/success/index.html": ("tr_sub", "tr_no_prebooking_contact"),
             },
             variants,
         )
@@ -385,6 +389,8 @@ class SharedLayoutSyncTests(unittest.TestCase):
                 self.assertTrue((ROOT / relative).is_file(), relative)
             footer = (ROOT / sync.FOOTER_FRAGMENTS[code]).read_text(encoding="utf-8")
             self.assertIn('href="https://wa.me/34614494311?text=', footer, code)
+        for code in ("fa_no_prebooking_contact", "tr_no_prebooking_contact"):
+            self.assertTrue((ROOT / sync.FOOTER_FRAGMENTS[code]).is_file(), code)
 
         fa_page = parse_page("fa/index.html")
         self.assertEqual(

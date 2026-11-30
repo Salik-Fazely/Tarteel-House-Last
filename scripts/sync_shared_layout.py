@@ -31,8 +31,10 @@ FOOTER_FRAGMENTS = {
     "no_prebooking_contact": "partials/footer-no-prebooking-contact.html",
     "fa": "partials/footer-fa.html",
     "fa_sub": "partials/footer-fa-sub.html",
+    "fa_no_prebooking_contact": "partials/footer-fa-no-prebooking-contact.html",
     "tr": "partials/footer-tr.html",
     "tr_sub": "partials/footer-tr-sub.html",
+    "tr_no_prebooking_contact": "partials/footer-tr-no-prebooking-contact.html",
 }
 
 NAV_PLACEHOLDERS = {
@@ -185,6 +187,13 @@ PAGE_CONFIGS = (
         footer_variant="fa_sub",
     ),
     PageConfig(
+        "fa/success/index.html",
+        None,
+        language="fa",
+        header_variant="fa_sub",
+        footer_variant="fa_no_prebooking_contact",
+    ),
+    PageConfig(
         "faq/index.html",
         None,
         whatsapp_message="Hello, I have a question after reading the Tarteel House FAQ page.",
@@ -279,6 +288,13 @@ PAGE_CONFIGS = (
         language="tr",
         header_variant="tr_sub",
         footer_variant="tr_sub",
+    ),
+    PageConfig(
+        "tr/success/index.html",
+        None,
+        language="tr",
+        header_variant="tr_sub",
+        footer_variant="tr_no_prebooking_contact",
     ),
 )
 

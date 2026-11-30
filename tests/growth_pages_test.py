@@ -168,8 +168,10 @@ class LanguagePageTests(unittest.TestCase):
 
     def test_language_and_direction_are_declared(self):
         self.assertEqual("fa", parse("fa/index.html").html_attrs.get("lang"))
+        self.assertEqual("rtl", parse("fa/index.html").html_attrs.get("dir"))
         self.assertEqual("rtl", parse("fa/index.html").main_attrs.get("dir"))
         self.assertEqual("tr", parse("tr/index.html").html_attrs.get("lang"))
+        self.assertNotIn("dir", parse("tr/index.html").html_attrs)
         self.assertNotIn("dir", parse("tr/index.html").main_attrs)
 
     def test_language_pages_show_the_approved_packages(self):
@@ -338,17 +340,27 @@ class PersianPageTests(unittest.TestCase):
     def test_persian_and_turkish_subpages_match_language_direction_and_booking_links(self):
         fa_book = parse("fa/book-trial/index.html")
         self.assertEqual("fa", fa_book.html_attrs.get("lang"))
+        self.assertEqual("rtl", fa_book.html_attrs.get("dir"))
         self.assertEqual("rtl", fa_book.main_attrs.get("dir"))
         fa_read = parse("fa/amoozesh-rokhani-quran-koodakan/index.html")
         self.assertEqual("fa", fa_read.html_attrs.get("lang"))
+        self.assertEqual("rtl", fa_read.html_attrs.get("dir"))
         self.assertEqual("rtl", fa_read.main_attrs.get("dir"))
         self.assertIn("/fa/book-trial/", fa_read.hrefs)
+        fa_success = parse("fa/success/index.html")
+        self.assertEqual("fa", fa_success.html_attrs.get("lang"))
+        self.assertEqual("rtl", fa_success.html_attrs.get("dir"))
+        self.assertEqual("rtl", fa_success.main_attrs.get("dir"))
+        self.assertIn("/fa/", fa_success.hrefs)
 
         tr_book = parse("tr/book-trial/index.html")
         self.assertEqual("tr", tr_book.html_attrs.get("lang"))
         tr_elifba = parse("tr/cocuklar-icin-online-elifba/index.html")
         self.assertEqual("tr", tr_elifba.html_attrs.get("lang"))
         self.assertIn("/tr/book-trial/", tr_elifba.hrefs)
+        tr_success = parse("tr/success/index.html")
+        self.assertEqual("tr", tr_success.html_attrs.get("lang"))
+        self.assertIn("/tr/", tr_success.hrefs)
 
 
 class NewParentGuideTests(unittest.TestCase):

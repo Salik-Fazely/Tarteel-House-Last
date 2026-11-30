@@ -35,6 +35,9 @@ ASSET_PATHS = (
     "/assets/js/consent.js",
     "/assets/js/analytics-events.js",
 )
+BOOKING_ROUTES = ("/book-trial/", "/fa/book-trial/", "/tr/book-trial/")
+BOOKING_SCRIPT_PATH = "/assets/js/booking-form.js"
+OPTIONAL_SUCCESS_ROUTES = ("/fa/success/", "/tr/success/")
 NOT_FOUND_ROUTE = "/__tarteel_release_not_found__/"
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_REDIRECTS = 10
@@ -208,6 +211,9 @@ def _source_inventory(root):
     if "/book-trial/" not in routes:
         raise CheckFailure("sitemap is missing the booking route")
     routes.setdefault("/success/", None)
+    for extra_success in OPTIONAL_SUCCESS_ROUTES:
+        if (root / (extra_success.lstrip("/") + "index.html")).is_file():
+            routes.setdefault(extra_success, None)
     routes["/404.html"] = None
     pages = {}
     shared = {}
@@ -234,8 +240,22 @@ def _source_inventory(root):
             if asset_path in shared and shared[asset_path] != reference:
                 raise CheckFailure(f"{route}: local shared asset versions are inconsistent for {asset_path}")
             shared[asset_path] = reference
-        if route == "/book-trial/" and (len(parser.form_actions) != 1 or not parser.form_actions[0]):
-            raise CheckFailure("/book-trial/: local trial-form action is missing or ambiguous")
+        if route in BOOKING_ROUTES and (len(parser.form_actions) != 1 or not parser.form_actions[0]):
+            raise CheckFailure(f"{route}: local trial-form action is missing or ambiguous")
+        if route in BOOKING_ROUTES:
+            booking_refs = [ref for ref in parser.references if urlsplit(ref).path == BOOKING_SCRIPT_PATH]
+            if booking_refs:
+                if len(booking_refs) != 1:
+                    raise CheckFailure(f"{route}: expected one reference to {BOOKING_SCRIPT_PATH}")
+                ref = booking_refs[0]
+                parsed = urlsplit(ref)
+                versions = parse_qs(parsed.query, keep_blank_values=True)
+                if (not ref.startswith("/") or ref.startswith("//") or parsed.scheme or parsed.netloc
+                        or parsed.fragment or set(versions) != {"v"} or len(versions["v"]) != 1 or not versions["v"][0]):
+                    raise CheckFailure(f"{route}: {BOOKING_SCRIPT_PATH} requires a root-relative versioned reference")
+                if BOOKING_SCRIPT_PATH in shared and shared[BOOKING_SCRIPT_PATH] != ref:
+                    raise CheckFailure(f"{route}: local shared asset versions are inconsistent for {BOOKING_SCRIPT_PATH}")
+                shared[BOOKING_SCRIPT_PATH] = ref
         pages[route] = parser
     assets = {reference: hashlib.sha256(_local_file(root, path.lstrip("/")).read_bytes()).digest()
               for path, reference in shared.items()}
@@ -392,6 +412,11 @@ def _check_page(result, label, response, expected, statuses, booking=False):
             result.errors.append(f"{label}: shared asset reference differs for {path}")
     if booking and served.form_actions != expected.form_actions:
         result.errors.append(f"{label}: trial-form action differs from local source")
+    if booking:
+        expected_booking_js = [ref for ref in expected.references if urlsplit(ref).path == BOOKING_SCRIPT_PATH]
+        served_booking_js = [ref for ref in served.references if urlsplit(ref).path == BOOKING_SCRIPT_PATH]
+        if served_booking_js != expected_booking_js:
+            result.errors.append(f"{label}: shared asset reference differs for {BOOKING_SCRIPT_PATH}")
 
 
 def verify_release(base_url, root=ROOT, timeout=10):
@@ -419,7 +444,7 @@ def verify_release(base_url, root=ROOT, timeout=10):
         try:
             response = _fetch(opener, base_url + route, origin, timeout)
             _check_page(result, label, response, expected, {200, 404} if route == "/404.html" else {200},
-                        booking=route == "/book-trial/")
+                        booking=route in BOOKING_ROUTES)
         except CheckFailure as error:
             result.errors.append(f"{label}: {error}")
     for reference, expected_hash in assets.items():

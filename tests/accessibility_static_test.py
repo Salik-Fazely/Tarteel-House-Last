@@ -276,7 +276,21 @@ class BookingChoiceStaticTests(unittest.TestCase):
         self.assertNotRegex(self.source, r'<button[^>]+class="chip"')
         self.assertIn('id="preferred-days-requirement"', self.source)
         self.assertIn("Choose at least one preferred day.", self.source)
-        self.assertIn("setCustomValidity", self.source)
+        self.assertIn("/assets/js/booking-form.js?v=", self.source)
+        booking_js = (ROOT / "assets/js/booking-form.js").read_text(encoding="utf-8")
+        self.assertIn("setCustomValidity", booking_js)
+
+    def test_all_booking_forms_confirm_parent_or_guardian_authority(self):
+        checks = {
+            "book-trial/index.html": "parent or legal guardian",
+            "fa/book-trial/index.html": "والد یا قیم قانونی",
+            "tr/book-trial/index.html": "ebeveyni veya yasal velisi",
+        }
+        for relative, phrase in checks.items():
+            source = (ROOT / relative).read_text(encoding="utf-8")
+            with self.subTest(page=relative):
+                self.assertIn(phrase, source)
+                self.assertIn("/assets/js/booking-form.js?v=", source)
 
     def test_preferred_days_use_native_repeated_post_values_for_backend_normalization(self):
         self.assertEqual(7, len(re.findall(r'<input[^>]+name="preferred_days"', self.source)))
