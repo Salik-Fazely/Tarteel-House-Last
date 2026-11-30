@@ -10,6 +10,7 @@ const NOTIFICATION_POLICY = {
   quotaWaitMinutes: 15,
   batchLimit: 10,
   scanLimit: 200,
+  lockYieldEveryScans: 20,
   maxRunMilliseconds: 45000,
   sendingStaleMinutes: 15,
   triggerEveryMinutes: 15
@@ -148,18 +149,21 @@ function writeNotificationState_(sheet, headers, rowNumber, updates) {
 
 // Explicit owner-installed trigger entry point. A persisted cursor bounds each
 // run while ensuring rows beyond the first scan window receive attention.
+// Releases the shared script lock after every attempted notification and every
+// lockYieldEveryScans rows so live booking requests never starve behind a batch.
 function retryFailedNotifications() {
   const summary = { checked: 0, sent: 0, deferred: 0, review: 0, legacy: 0 };
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return summary;
+  let lockHeld = true;
   let properties;
   let cursor;
   try {
     const started = Date.now();
     const sheet = getOrCreateSheet_();
     ensureHeaders_(sheet);
-    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-    const lastRow = sheet.getLastRow();
+    let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    let lastRow = sheet.getLastRow();
     if (lastRow < 2) return summary;
     properties = PropertiesService.getScriptProperties();
     const savedCursor = properties.getProperty(NOTIFICATION_CURSOR_PROPERTY);
@@ -167,8 +171,17 @@ function retryFailedNotifications() {
     if (!Number.isSafeInteger(cursor) || cursor < 2 || cursor > lastRow) cursor = 2;
     const maximumChecked = Math.min(NOTIFICATION_POLICY.scanLimit, lastRow - 1);
     let processed = 0;
+    let scansSinceYield = 0;
     while (summary.checked < maximumChecked && processed < NOTIFICATION_POLICY.batchLimit &&
         Date.now() - started < NOTIFICATION_POLICY.maxRunMilliseconds) {
+      if (!lockHeld) {
+        if (!lock.tryLock(1000)) break;
+        lockHeld = true;
+        headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+        lastRow = sheet.getLastRow();
+        if (lastRow < 2) break;
+        if (cursor > lastRow) cursor = 2;
+      }
       let result;
       try {
         result = attemptNotification_(sheet, headers, cursor, Date.now());
@@ -176,19 +189,29 @@ function retryFailedNotifications() {
         summary.checked += 1;
         cursor = cursor >= lastRow ? 2 : cursor + 1;
       }
-      if (result === 'sent' || result === 'deferred' || result === 'review') {
+      scansSinceYield += 1;
+      const attempted = result === 'sent' || result === 'deferred' || result === 'review';
+      if (attempted) {
         summary[result] += 1;
         processed += 1;
       } else if (result === 'legacy') {
         summary.legacy += 1;
       }
+      if (attempted || scansSinceYield >= NOTIFICATION_POLICY.lockYieldEveryScans) {
+        properties.setProperty(NOTIFICATION_CURSOR_PROPERTY, String(cursor));
+        lock.releaseLock();
+        lockHeld = false;
+        scansSinceYield = 0;
+      }
     }
     return summary;
   } finally {
-    try {
-      if (properties && summary.checked) properties.setProperty(NOTIFICATION_CURSOR_PROPERTY, String(cursor));
-    } finally {
-      lock.releaseLock();
+    if (lockHeld) {
+      try {
+        if (properties && summary.checked) properties.setProperty(NOTIFICATION_CURSOR_PROPERTY, String(cursor));
+      } finally {
+        lock.releaseLock();
+      }
     }
   }
 }

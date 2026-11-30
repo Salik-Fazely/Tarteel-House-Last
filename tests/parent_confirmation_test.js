@@ -314,3 +314,55 @@ test('the reply link drops a stray 0 after known country codes and leaves the sa
   assert.match(founderMail(view)[0].body, /^https:\/\/wa\.me\/32488000000\?text=/m);
   assert.match(founderMail(view)[0].body, /WhatsApp:  \+320488000000/);
 });
+
+test('confirmation anti-amplification limits repeated confirmations to one email without blocking bookings', () => {
+  const view = liveFixture();
+  const first = view.context.doPost({
+    parameter: validParameters({ submission_id: 'd5f44c60-bc21-48f6-8d66-000000000001' }),
+  });
+  const second = view.context.doPost({
+    parameter: validParameters({ submission_id: 'd5f44c60-bc21-48f6-8d66-000000000002' }),
+  });
+  assert.match(first.html, /request has been received/i);
+  assert.match(second.html, /request has been received/i);
+  assert.equal(view.appendedRows.length, 2, 'second booking still saves');
+  assert.equal(founderMail(view).length, 2, 'founder still receives both alerts');
+  assert.equal(confirmations(view).length, 1, 'hourly per-email confirmation cap prevents mail bombing');
+  assert.equal(cell(view, 'parent_confirmation_status', 0), 'Sent');
+  assert.equal(cell(view, 'parent_confirmation_status', 1), 'Not sent');
+
+  // After 1 hour, a second daily confirmation is permitted; a third in the same UTC day is suppressed.
+  view.advanceTime(60 * 60 * 1000);
+  view.context.doPost({
+    parameter: validParameters({ submission_id: 'd5f44c60-bc21-48f6-8d66-000000000003' }),
+  });
+  assert.equal(confirmations(view).length, 2);
+  assert.equal(cell(view, 'parent_confirmation_status', 2), 'Sent');
+
+  view.advanceTime(60 * 60 * 1000);
+  view.context.doPost({
+    parameter: validParameters({ submission_id: 'd5f44c60-bc21-48f6-8d66-000000000004' }),
+  });
+  assert.equal(confirmations(view).length, 2, 'daily per-email confirmation cap holds at 2');
+  assert.equal(cell(view, 'parent_confirmation_status', 3), 'Not sent');
+  assert.doesNotMatch(JSON.stringify([...view.properties]), /amina@example\.com/i);
+});
+
+test('global confirmation cap suppresses burst confirmations while preserving booking intake and founder alerts', () => {
+  const view = liveFixture();
+  vm.runInNewContext('ABUSE_POLICY.CONFIRMATION_GLOBAL_HOURLY = 2;', view.context);
+  for (let index = 1; index <= 3; index += 1) {
+    const out = view.context.doPost({
+      parameter: validParameters({
+        email: `family${index}@example.invalid`,
+        whatsapp: `+3460000000${index}`,
+        submission_id: `d5f44c60-bc21-48f6-8d66-00000000001${index}`,
+      }),
+    });
+    assert.match(out.html, /request has been received/i);
+  }
+  assert.equal(view.appendedRows.length, 3);
+  assert.equal(founderMail(view).length, 3);
+  assert.equal(confirmations(view).length, 2);
+  assert.equal(cell(view, 'parent_confirmation_status', 2), 'Not sent');
+});

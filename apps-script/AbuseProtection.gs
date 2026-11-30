@@ -4,12 +4,18 @@ const ABUSE_POLICY = {
   CONTACT_DAILY: 12,
   GLOBAL_HOURLY: 50,
   GLOBAL_DAILY: 200,
+  CONFIRMATION_EMAIL_HOURLY: 1,
+  CONFIRMATION_EMAIL_DAILY: 2,
+  CONFIRMATION_GLOBAL_HOURLY: 20,
+  CONFIRMATION_GLOBAL_DAILY: 60,
   MAX_CONTACT_BUCKETS: 512,
   REQUEST_MAX_BYTES: 65536
 };
 const ABUSE_CONTACT_PREFIX = 'TH_ABUSE_CONTACT_V1_';
 const ABUSE_GLOBAL_KEY = 'TH_ABUSE_GLOBAL_V1';
 const ABUSE_SECRET_KEY = 'TH_ABUSE_SECRET_V1';
+const CONFIRM_CONTACT_PREFIX = 'TH_CONFIRM_CONTACT_V1_';
+const CONFIRM_GLOBAL_KEY = 'TH_CONFIRM_GLOBAL_V1';
 
 function oversizedBookingRequest_(e) {
   const body = e && e.postData;
@@ -95,6 +101,85 @@ function reserveBookingCapacity_(params, nowMs) {
   });
   // Reserve before appending: an unavailable property store cannot admit a row.
   // A later Sheet failure still consumes this new-request attempt's budget.
+  store.setProperties(reservation);
+  return true;
+}
+
+// Separate anti-amplification budget for outbound parent confirmation emails.
+// Tighter than booking intake budgets so repeated requests cannot mail-bomb a
+// target inbox or drain MailApp quota reserved for founder notifications.
+function hasParentConfirmationCapacity_(email, nowMs) {
+  return parentConfirmationBudget_(email, nowMs, false);
+}
+
+function reserveParentConfirmationCapacity_(email, nowMs) {
+  return parentConfirmationBudget_(email, nowMs, true);
+}
+
+function parentConfirmationBudget_(email, nowMs, commit) {
+  const limits = [
+    ABUSE_POLICY.CONFIRMATION_EMAIL_HOURLY,
+    ABUSE_POLICY.CONFIRMATION_EMAIL_DAILY,
+    ABUSE_POLICY.CONFIRMATION_GLOBAL_HOURLY,
+    ABUSE_POLICY.CONFIRMATION_GLOBAL_DAILY,
+    ABUSE_POLICY.MAX_CONTACT_BUCKETS
+  ];
+  if (limits.some(function (value) { return !Number.isSafeInteger(value) || value < 1; })) {
+    throw new Error('Invalid confirmation budget configuration.');
+  }
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new Error('Invalid confirmation budget clock.');
+  const normalizedEmail = String(email == null ? '' : email).trim().toLowerCase();
+  if (!normalizedEmail) return false;
+  const hour = Math.floor(nowMs / 3600000);
+  const day = Math.floor(nowMs / 86400000);
+  const store = PropertiesService.getScriptProperties();
+  const state = store.getProperties();
+  const global = bookingBudgetCounter_(state[CONFIRM_GLOBAL_KEY], hour, day);
+  const contactKeys = Object.keys(state).filter(function (key) {
+    return key.indexOf(CONFIRM_CONTACT_PREFIX) === 0;
+  });
+  if (state[CONFIRM_GLOBAL_KEY] == null && contactKeys.length) {
+    throw new Error('Confirmation global budget state is missing.');
+  }
+  let secret = state[ABUSE_SECRET_KEY];
+  if (secret == null) {
+    if (state[CONFIRM_GLOBAL_KEY] != null || contactKeys.length || state[ABUSE_GLOBAL_KEY] != null) {
+      throw new Error('Booking budget secret is missing.');
+    }
+    if (!commit) {
+      return global[1] < ABUSE_POLICY.CONFIRMATION_GLOBAL_HOURLY &&
+        global[3] < ABUSE_POLICY.CONFIRMATION_GLOBAL_DAILY;
+    }
+    secret = Utilities.getUuid() + Utilities.getUuid();
+    store.setProperty(ABUSE_SECRET_KEY, secret);
+  }
+  if (!/^[a-zA-Z0-9-]{32,128}$/.test(secret)) throw new Error('Invalid booking budget secret.');
+
+  let retained = 0;
+  contactKeys.forEach(function (key) {
+    const counter = parseBookingBudgetCounter_(state[key], hour, day);
+    if (counter[2] < day) {
+      if (commit) store.deleteProperty(key);
+      delete state[key];
+    } else retained++;
+  });
+  const hash = Utilities.computeHmacSha256Signature('confirm:' + normalizedEmail, secret, Utilities.Charset.UTF_8)
+    .map(function (byte) { return ('0' + ((byte + 256) % 256).toString(16)).slice(-2); }).join('');
+  const key = CONFIRM_CONTACT_PREFIX + hash;
+  const counter = bookingBudgetCounter_(state[key], hour, day);
+  const newKeys = state[key] == null ? 1 : 0;
+  if (retained + newKeys > ABUSE_POLICY.MAX_CONTACT_BUCKETS ||
+      global[1] >= ABUSE_POLICY.CONFIRMATION_GLOBAL_HOURLY ||
+      global[3] >= ABUSE_POLICY.CONFIRMATION_GLOBAL_DAILY ||
+      counter[1] >= ABUSE_POLICY.CONFIRMATION_EMAIL_HOURLY ||
+      counter[3] >= ABUSE_POLICY.CONFIRMATION_EMAIL_DAILY) return false;
+
+  if (!commit) return true;
+  global[1]++; global[3]++;
+  counter[1]++; counter[3]++;
+  const reservation = {};
+  reservation[CONFIRM_GLOBAL_KEY] = JSON.stringify(global);
+  reservation[key] = JSON.stringify(counter);
   store.setProperties(reservation);
   return true;
 }

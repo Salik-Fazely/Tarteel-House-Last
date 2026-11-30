@@ -90,7 +90,7 @@ const WHATSAPP_REPLY_COPY = {
 
 // Called only while the shared booking script lock is held. Rereads the saved
 // row so request values cannot redirect or reword the email.
-function attemptParentConfirmation_(sheet, headers, rowNumber) {
+function attemptParentConfirmation_(sheet, headers, rowNumber, now) {
   const column = headers.indexOf('parent_confirmation_status') + 1;
   if (!PARENT_CONFIRMATION.enabled || !column) return 'skipped';
   const values = sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
@@ -100,14 +100,23 @@ function attemptParentConfirmation_(sheet, headers, rowNumber) {
   if (saved.parent_confirmation_status !== 'Pending') return 'skipped';
 
   const cell = sheet.getRange(rowNumber, column);
-  const email = String(saved.email == null ? '' : saved.email).trim().replace(/^'(?=[=+\-@])/, '');
+  const email = String(saved.email == null ? '' : saved.email).trim().replace(/^'(?=[=+\-@'])/, '');
+  const timestamp = typeof now === 'number' && Number.isSafeInteger(now) ? now : Date.now();
   let quota = -1;
   try {
     quota = MailApp.getRemainingDailyQuota();
   } catch (quotaError) {
     quota = -1;
   }
-  if (!isValidEmail_(email) || typeof quota !== 'number' || !Number.isFinite(quota) ||
+  let hasBudget = false;
+  if (isValidEmail_(email)) {
+    try {
+      hasBudget = hasParentConfirmationCapacity_(email, timestamp);
+    } catch (budgetError) {
+      hasBudget = false;
+    }
+  }
+  if (!isValidEmail_(email) || !hasBudget || typeof quota !== 'number' || !Number.isFinite(quota) ||
       quota < PARENT_CONFIRMATION.minRemainingQuota) {
     cell.setValue('Not sent');
     SpreadsheetApp.flush();
@@ -118,6 +127,17 @@ function attemptParentConfirmation_(sheet, headers, rowNumber) {
   // uncertain, the row stays "Sending" and is not emailed twice.
   cell.setValue('Sending');
   SpreadsheetApp.flush();
+  let reserved = false;
+  try {
+    reserved = reserveParentConfirmationCapacity_(email, timestamp);
+  } catch (reserveError) {
+    reserved = false;
+  }
+  if (!reserved) {
+    cell.setValue('Not sent');
+    SpreadsheetApp.flush();
+    return 'not_sent';
+  }
   let failed = false;
   try {
     MailApp.sendEmail(parentConfirmationMessage_(email, saved.session_language));

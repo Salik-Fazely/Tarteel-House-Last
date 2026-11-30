@@ -227,7 +227,7 @@ function doPost(e) {
     // Best effort and at most once per booking. The parent already has the
     // success page, so a failure here must never change the acknowledgment.
     try {
-      attemptParentConfirmation_(sheet, headers, rowNumber);
+      attemptParentConfirmation_(sheet, headers, rowNumber, Date.now());
     } catch (confirmationError) {
       console.error('Parent confirmation email needs review; check the Bookings sheet and Apps Script executions.');
     }
@@ -340,8 +340,8 @@ function findSubmissionRow_(sheet, headers, submissionId) {
 
 function literalSheetValue_(value) {
   const text = String(value);
-  // Preserve phone prefixes and prevent formula interpretation in Sheets/exports.
-  return /^\s*[=+\-@]/.test(text) ? "'" + text : text;
+  // Preserve leading apostrophes/phone prefixes and prevent formula interpretation in Sheets/exports.
+  return /^\s*[=+\-@']/.test(text) ? "'" + text : text;
 }
 
 // ---------------------------------------------------------------------------
@@ -595,7 +595,7 @@ function isAllowedSuccessRedirect_(value) {
   const query = match[4] || '';
 
   if (protocol !== 'https:' && protocol !== 'http:') return false;
-  if (path !== '/success') return false;
+  if (path !== '/success' && path !== '/fa/success' && path !== '/tr/success') return false;
   if (query && !/^\?booking=[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query)) {
     return false;
   }
@@ -609,7 +609,8 @@ function bookingResponseScript_(params, status, message) {
   if (!params || !isAllowedSuccessRedirect_(params.success_redirect) ||
       !UUID_PATTERN.test(String(params.response_token || '')) ||
       !UUID_PATTERN.test(String(params.submission_id || ''))) return '';
-  const origin = String(params.success_redirect).trim().match(/^https:\/\/[^/]+/i)[0];
+  const origin = String(params.success_redirect).trim().match(/^https:\/\/[^/]+/i)[0]
+    .toLowerCase().replace(/:443$/, '');
   const payload = JSON.stringify({
     type: 'tarteelhouse:booking-result',
     submission_id: params.submission_id,

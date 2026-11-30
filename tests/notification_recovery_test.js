@@ -476,3 +476,49 @@ test('provider error messages are not persisted in notification metadata', () =>
   assert.equal(value(view, 'notification_error_code'), 'send_failed');
   assert.doesNotMatch(JSON.stringify(view.writeOperations), /SECRET|example\.invalid/);
 });
+
+// Break caught: recovery holds ScriptLock for an entire batch, starving live doPost bookings.
+test('the worker releases the script lock between attempted rows and yields safely to concurrent bookings', () => {
+  const view = fixture([row(), row(), row()]);
+  let acquires = 0;
+  let releases = 0;
+  const originalLockFactory = view.context.LockService.getScriptLock;
+  view.context.LockService.getScriptLock = () => {
+    const baseLock = originalLockFactory();
+    return {
+      waitLock(ms) { acquires += 1; return baseLock.waitLock(ms); },
+      tryLock(ms) {
+        const ok = baseLock.tryLock(ms);
+        if (ok) acquires += 1;
+        return ok;
+      },
+      releaseLock() { releases += 1; return baseLock.releaseLock(); },
+    };
+  };
+  const summary = plain(invoke(view, 'retryFailedNotifications'));
+  assert.deepEqual(summary, { checked: 3, sent: 3, deferred: 0, review: 0, legacy: 0 });
+  assert.equal(acquires, 3, 'each due row acquires the lock cleanly');
+  assert.equal(releases, 3, 'each due row releases the lock so live bookings can run');
+  assert.equal(view.locked, false);
+
+  // If a live booking acquires the lock mid-batch, the worker yields cleanly with its cursor saved.
+  const contended = fixture([row(), row(), row()]);
+  const contendedBase = contended.context.LockService.getScriptLock();
+  let contendedReleaseCount = 0;
+  contended.context.LockService.getScriptLock = () => ({
+    waitLock(ms) { return contendedBase.waitLock(ms); },
+    tryLock(ms) {
+      if (contendedReleaseCount >= 1) return false;
+      return contendedBase.tryLock(ms);
+    },
+    releaseLock() {
+      contendedReleaseCount += 1;
+      return contendedBase.releaseLock();
+    },
+  });
+  const partial = plain(invoke(contended, 'retryFailedNotifications'));
+  assert.deepEqual(partial, { checked: 1, sent: 1, deferred: 0, review: 0, legacy: 0 });
+  assert.equal(contended.properties.get(CURSOR), '3');
+  assert.equal(contendedReleaseCount, 1, 'yielding never releases another execution lock');
+  assert.equal(contended.locked, false);
+});
