@@ -2356,6 +2356,84 @@ a.lang-switch__option:focus-visible {
   margin-top: var(--space-6);
 }
 
+.trial-hero__wa {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* ── Pre-form reassurance strip ── */
+.trial-expect {
+  list-style: none;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.trial-expect__item {
+  background-color: var(--ivory);
+  border: 0.5px solid var(--rule);
+  border-radius: 10px;
+  padding: var(--space-4);
+  text-align: start;
+}
+
+.trial-expect__title {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--forest);
+  line-height: 1.35;
+  margin-bottom: 0.3rem;
+}
+
+.trial-expect__text {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .trial-expect {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .trial-expect__item {
+    padding: 0.875rem 1rem;
+  }
+}
+
+/* ── Answer-first summary callout ── */
+.answer-summary {
+  background-color: var(--ivory);
+  border: 0.5px solid var(--rule);
+  border-inline-start: 3px solid var(--bronze);
+  border-radius: 10px;
+  padding: var(--space-5) var(--space-6);
+  margin: var(--space-6) auto var(--space-8);
+  max-width: 780px;
+  text-align: start;
+}
+
+.answer-summary__title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--forest);
+}
+
+.answer-summary__text {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
 /* ── Form section ── */
 .trial-form-section {
   background-color: var(--paper);

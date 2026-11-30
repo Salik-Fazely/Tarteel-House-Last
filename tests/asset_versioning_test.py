@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_VERSION = "20261130-1"
+STYLES_VERSION = "20261201-1"
 VERSIONED_ASSETS = {
     "/assets/css/styles.css",
     "/assets/js/consent.js",
@@ -47,7 +48,12 @@ class AssetVersioningTests(unittest.TestCase):
                               if urlsplit(url).path in VERSIONED_ASSETS]
                 self.assertCountEqual(VERSIONED_ASSETS, [url.path for url in references])
                 for url in references:
-                    version = MAIN_VERSION if url.path == "/assets/js/main.js" else RELEASE_VERSION
+                    if url.path == "/assets/css/styles.css":
+                        version = STYLES_VERSION
+                    elif url.path == "/assets/js/main.js":
+                        version = MAIN_VERSION
+                    else:
+                        version = RELEASE_VERSION
                     self.assertEqual({"v": [version]}, parse_qs(url.query), url.path)
                     self.assertEqual("", url.fragment)
                     self.assertEqual("", url.netloc)
