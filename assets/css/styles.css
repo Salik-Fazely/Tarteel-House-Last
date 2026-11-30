@@ -355,6 +355,27 @@ em, i {
   border-width: 0;
 }
 
+.skip-link {
+  position: absolute;
+  inset-inline-start: var(--space-4);
+  top: var(--space-3);
+  z-index: 1100;
+  padding: var(--space-2) var(--space-4);
+  background: var(--forest);
+  color: var(--ivory);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform var(--duration) var(--ease);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
 /* --------------------------------------------------------------------------
    11. SCROLLBAR (optional refinement)
    -------------------------------------------------------------------------- */
@@ -880,6 +901,16 @@ a.lang-switch__option:focus-visible {
   z-index: 1000;
   inset: auto var(--space-4) var(--space-4);
   color: var(--ink);
+}
+
+.consent-banner[dir="rtl"] {
+  font-family: 'Vazirmatn', var(--font-sans);
+  text-align: right;
+}
+
+.consent-banner[dir="rtl"] .consent-banner__title {
+  font-family: 'Vazirmatn', var(--font-sans);
+  font-weight: 600;
 }
 
 .consent-banner__inner {
@@ -1786,6 +1817,10 @@ a.lang-switch__option:focus-visible {
   border: 0.5px solid var(--rule);
   border-radius: 12px;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: start;
+  transition: box-shadow var(--duration) var(--ease);
 }
 
 /* Video thumbnail placeholder */
@@ -3611,18 +3646,7 @@ a.lang-switch__option:focus-visible {
   }
 }
 
-/* Teacher card */
-.teacher-card {
-  background-color: var(--paper);
-  border: 0.5px solid var(--rule);
-  border-radius: 12px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  transition: box-shadow var(--duration) var(--ease);
-}
-
+/* Teacher card hover */
 .teacher-card:hover {
   box-shadow: 0 4px 24px rgba(26, 24, 20, 0.08);
 }

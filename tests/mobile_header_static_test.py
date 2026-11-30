@@ -67,6 +67,7 @@ class HeaderParser(HTMLParser):
         self.header_depth = 0
         self.menu_attrs = []
         self.toggle_attrs = []
+        self.skip_links = []
         self.ctas = []
         self.current_cta = None
         self.current_label = None
@@ -85,6 +86,8 @@ class HeaderParser(HTMLParser):
         if tag == "header":
             self.header_depth += 1
 
+        if tag == "a" and "skip-link" in classes:
+            self.skip_links.append(attributes)
         if tag == "ul" and attributes.get("id") == "nav-menu":
             self.menu_attrs.append(attributes)
         elif attributes.get("id") == "nav-toggle":
@@ -165,15 +168,24 @@ class MobileHeaderStaticTests(unittest.TestCase):
     def test_canonical_headers_use_the_accessible_menu_trigger_contract(self):
         for page in header_pages():
             relative = page.relative_to(ROOT)
+            rel_posix = relative.as_posix()
             parser = parse_header(page)
             self.assertEqual([{"id": "nav-menu", "class": "nav__links", "role": "list"}], parser.menu_attrs, relative)
             self.assertEqual(1, len(parser.toggle_attrs), relative)
+            self.assertEqual(1, len(parser.skip_links), relative)
+            self.assertEqual("#main-content", parser.skip_links[0].get("href"), relative)
 
             tag, attributes = parser.toggle_attrs[0]
             self.assertEqual("button", tag, relative)
             self.assertEqual("nav-menu", attributes.get("aria-controls"), relative)
             self.assertEqual("false", attributes.get("aria-expanded"), relative)
-            self.assertEqual("Open navigation menu", attributes.get("aria-label"), relative)
+            if rel_posix.startswith("fa/"):
+                expected_label = "باز کردن منوی ناوبری"
+            elif rel_posix.startswith("tr/"):
+                expected_label = "Gezinme menüsünü aç"
+            else:
+                expected_label = "Open navigation menu"
+            self.assertEqual(expected_label, attributes.get("aria-label"), relative)
 
     def test_mobile_css_keeps_cta_and_menu_button_visible_with_44px_targets(self):
         source = (ROOT / "assets/css/styles.css").read_text(encoding="utf-8")

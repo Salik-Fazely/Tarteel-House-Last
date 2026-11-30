@@ -1,4 +1,4 @@
-/* Tarteel House measurement consent. Optional measurement runs only after acceptance. */
+/* Tarteel House measurement consent. Optional measurement loads only after acceptance. */
 (function (factory) {
   const consent = factory();
 
@@ -10,9 +10,6 @@
   window.TarteelHouseConsent = Object.freeze({
     readSavedPreference: consent.readSavedPreference,
   });
-
-  // Queue consent-disabled Pixel setup as soon as this shared script is parsed.
-  consent.loadOpenAiPixel(window, document);
 
   const start = () => consent.init(window, document);
   if (document.readyState === 'loading') {
@@ -33,6 +30,46 @@
   const BANNER_ID = 'analytics-consent';
   const TITLE_ID = 'analytics-consent-title';
   const OPENAI_INIT_FLAG = '__tarteelHouseOpenAiPixelInitialized';
+  const BOOKING_QUERY_PARAM = 'booking';
+
+  const COPY = {
+    en: {
+      dir: null,
+      title: 'Your privacy choices',
+      body: 'We use optional measurement technologies to understand website use and attribute successful trial requests. You can accept or reject measurement. Your choice can be changed at any time.',
+      privacyLabel: 'Privacy Policy',
+      privacyHreflang: null,
+      accept: 'Accept measurement',
+      reject: 'Reject measurement',
+      settings: 'Cookie settings',
+    },
+    fa: {
+      dir: 'rtl',
+      title: 'انتخاب‌های حریم خصوصی شما',
+      body: 'ما از فناوری‌های اختیاری سنجش برای درک نحوه استفاده از وب‌سایت و ثبت درخواست‌های موفق جلسه آزمایشی استفاده می‌کنیم. می‌توانید سنجش را بپذیرید یا رد کنید و هر زمان خواستید انتخاب خود را تغییر دهید.',
+      privacyLabel: 'سیاست حریم خصوصی (به انگلیسی)',
+      privacyHreflang: 'en',
+      accept: 'پذیرش سنجش',
+      reject: 'رد سنجش',
+      settings: 'تنظیمات کوکی',
+    },
+    tr: {
+      dir: null,
+      title: 'Gizlilik tercihleriniz',
+      body: 'Web sitesi kullanımını anlamak ve başarılı deneme dersi başvurularını ölçmek için isteğe bağlı ölçüm teknolojileri kullanıyoruz. Ölçümü kabul edebilir veya reddedebilirsiniz; tercihinizi dilediğiniz zaman değiştirebilirsiniz.',
+      privacyLabel: 'Gizlilik Politikası (İngilizce)',
+      privacyHreflang: 'en',
+      accept: 'Ölçümü kabul et',
+      reject: 'Ölçümü reddet',
+      settings: 'Çerez ayarları',
+    },
+  };
+
+  function resolveCopy(doc) {
+    const raw = String(doc?.documentElement?.lang || '').trim().toLowerCase();
+    const base = raw.split('-')[0];
+    return Object.prototype.hasOwnProperty.call(COPY, base) ? COPY[base] : COPY.en;
+  }
 
   function createPreference(status, now = Date.now()) {
     if (!VALID_STATUSES.has(status)) throw new TypeError('Invalid measurement consent status');
@@ -82,6 +119,19 @@
     return preference;
   }
 
+  function sanitizedPageLocation(win) {
+    try {
+      const href = win?.location?.href;
+      if (!href) return null;
+      const url = new URL(href);
+      if (!url.searchParams.has(BOOKING_QUERY_PARAM)) return null;
+      url.searchParams.delete(BOOKING_QUERY_PARAM);
+      return url.href;
+    } catch (error) {
+      return null;
+    }
+  }
+
   function loadAnalytics(win, doc) {
     win[`ga-disable-${MEASUREMENT_ID}`] = false;
     if (win.__tarteelHouseGa4Initialized) return;
@@ -91,7 +141,12 @@
         win.dataLayer.push(arguments);
       };
       win.gtag('js', new Date());
-      win.gtag('config', MEASUREMENT_ID);
+      const cleanLocation = sanitizedPageLocation(win);
+      if (cleanLocation) {
+        win.gtag('config', MEASUREMENT_ID, { page_location: cleanLocation });
+      } else {
+        win.gtag('config', MEASUREMENT_ID);
+      }
 
       const src = `https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`;
       if (!doc.querySelector(`script[src="${src}"]`)) {
@@ -148,6 +203,12 @@
     }
   }
 
+  function enableMeasurement(win, doc) {
+    loadOpenAiPixel(win, doc);
+    setOpenAiConsent(win, true);
+    loadAnalytics(win, doc);
+  }
+
   function notifyConsentChange(win, status) {
     if (!win || typeof win.dispatchEvent !== 'function' || typeof win.CustomEvent !== 'function') return;
     try {
@@ -163,7 +224,7 @@
       cookieString
         .split(';')
         .map(cookie => cookie.split('=')[0].trim())
-        .filter(name => name === '_ga' || name.startsWith('_ga_')),
+        .filter(name => name === '_ga' || name.startsWith('_ga_') || name === '__oppref'),
     ));
   }
 
@@ -199,40 +260,38 @@
   }
 
   function buildInterface(doc) {
+    const copy = resolveCopy(doc);
     const banner = makeElement(doc, 'section', 'consent-banner');
     banner.id = BANNER_ID;
     banner.hidden = true;
     banner.setAttribute('aria-labelledby', TITLE_ID);
+    if (copy.dir) banner.setAttribute('dir', copy.dir);
 
     const inner = makeElement(doc, 'div', 'consent-banner__inner');
-    const copy = makeElement(doc, 'div', 'consent-banner__copy');
-    const title = makeElement(doc, 'h2', 'consent-banner__title', 'Your privacy choices');
+    const copyBlock = makeElement(doc, 'div', 'consent-banner__copy');
+    const title = makeElement(doc, 'h2', 'consent-banner__title', copy.title);
     title.id = TITLE_ID;
     title.tabIndex = -1;
-    const body = makeElement(
-      doc,
-      'p',
-      'consent-banner__body',
-      'We use optional measurement technologies to understand website use and attribute successful trial requests. You can accept or reject measurement. Your choice can be changed at any time.',
-    );
-    const privacy = makeElement(doc, 'a', 'consent-banner__privacy', 'Privacy Policy');
+    const body = makeElement(doc, 'p', 'consent-banner__body', copy.body);
+    const privacy = makeElement(doc, 'a', 'consent-banner__privacy', copy.privacyLabel);
     privacy.href = '/privacy-policy/';
+    if (copy.privacyHreflang) privacy.setAttribute('hreflang', copy.privacyHreflang);
 
     const actions = makeElement(doc, 'div', 'consent-banner__actions');
-    const accept = makeElement(doc, 'button', 'consent-banner__button', 'Accept measurement');
+    const accept = makeElement(doc, 'button', 'consent-banner__button', copy.accept);
     accept.type = 'button';
     accept.dataset.consentChoice = 'granted';
-    const reject = makeElement(doc, 'button', 'consent-banner__button', 'Reject measurement');
+    const reject = makeElement(doc, 'button', 'consent-banner__button', copy.reject);
     reject.type = 'button';
     reject.dataset.consentChoice = 'denied';
 
-    copy.append(title, body, privacy);
+    copyBlock.append(title, body, privacy);
     actions.append(accept, reject);
-    inner.append(copy, actions);
+    inner.append(copyBlock, actions);
     banner.append(inner);
     doc.body.append(banner);
 
-    const settings = makeElement(doc, 'button', 'footer__cookie-settings', 'Cookie settings');
+    const settings = makeElement(doc, 'button', 'footer__cookie-settings', copy.settings);
     settings.type = 'button';
     settings.setAttribute('aria-controls', BANNER_ID);
     settings.setAttribute('aria-expanded', 'false');
@@ -251,7 +310,6 @@
   }
 
   function init(win, doc) {
-    loadOpenAiPixel(win, doc);
     const storage = getStorage(win);
     let preference = readSavedPreference(storage);
     const ui = buildInterface(doc);
@@ -269,15 +327,14 @@
     ui.settings.addEventListener('click', () => show(true));
     ui.accept.addEventListener('click', () => {
       preference = savePreference(storage, 'granted');
-      setOpenAiConsent(win, true);
-      loadAnalytics(win, doc);
+      enableMeasurement(win, doc);
       hide();
       notifyConsentChange(win, 'granted');
       ui.settings.focus({ preventScroll: true });
     });
     ui.reject.addEventListener('click', () => {
       preference = savePreference(storage, 'denied');
-      // Stop future GA collection while preserving the in-progress booking form.
+      // Stop future collection while preserving the in-progress booking form.
       win[`ga-disable-${MEASUREMENT_ID}`] = true;
       setOpenAiConsent(win, false);
       clearAnalyticsCookies(win, doc);
@@ -290,8 +347,7 @@
     if (!preference) {
       show();
     } else if (preference.status === 'granted') {
-      setOpenAiConsent(win, true);
-      loadAnalytics(win, doc);
+      enableMeasurement(win, doc);
     }
   }
 
@@ -310,6 +366,7 @@
     loadOpenAiPixel,
     parsePreference,
     readSavedPreference,
+    sanitizedPageLocation,
     savePreference,
     setOpenAiConsent,
   };

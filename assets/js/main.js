@@ -11,6 +11,15 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ----- Mobile nav toggle ----- */
   const navToggle = document.getElementById('nav-toggle');
   const navMenu   = document.getElementById('nav-menu');
+  const navLabelsByLang = {
+    en: { open: 'Open navigation menu', close: 'Close navigation menu' },
+    fa: { open: 'باز کردن منوی ناوبری', close: 'بستن منوی ناوبری' },
+    tr: { open: 'Gezinme menüsünü aç', close: 'Gezinme menüsünü kapat' },
+  };
+  const pageLang = String(document.documentElement?.lang || 'en').trim().toLowerCase().split('-')[0];
+  const navLabels = Object.prototype.hasOwnProperty.call(navLabelsByLang, pageLang)
+    ? navLabelsByLang[pageLang]
+    : navLabelsByLang.en;
 
   if (navToggle && navMenu) {
     const mobileNav = window.matchMedia('(max-width: 767px)');
@@ -24,7 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
       navMenu.inert = isClosedMobile;
       navMenu.toggleAttribute('inert', isClosedMobile);
       navToggle.setAttribute('aria-expanded', String(isOpen));
-      navToggle.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
+      navToggle.setAttribute('aria-label', isOpen ? navLabels.close : navLabels.open);
 
       if (isOpen && focusFirst) {
         navMenu.querySelector('a[href]')?.focus();
@@ -57,6 +66,38 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('resize', resetNavState);
 
     resetNavState();
+  }
+
+  /* ----- Teacher language filter (/teachers/) ----- */
+  const filterChips = Array.from(document.querySelectorAll('.filter-chip'));
+  if (filterChips.length) {
+    const teacherCards = Array.from(document.querySelectorAll('.teacher-card'));
+    filterChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        filterChips.forEach(other => {
+          other.classList.remove('is-active');
+          other.setAttribute('aria-pressed', 'false');
+        });
+        chip.classList.add('is-active');
+        chip.setAttribute('aria-pressed', 'true');
+
+        const filter = chip.dataset.filter;
+        teacherCards.forEach(card => {
+          if (filter === 'all') {
+            card.style.display = '';
+          } else {
+            const langs = card.dataset.languages || '';
+            card.style.display = langs.includes(filter) ? '' : 'none';
+          }
+        });
+      });
+    });
+  }
+
+  /* ----- Printable Ramadan tracker (/ramadan-quran-classes-for-kids/) ----- */
+  const printTrackerBtn = document.getElementById('print-ramadan-tracker');
+  if (printTrackerBtn) {
+    printTrackerBtn.addEventListener('click', () => window.print());
   }
 
   /* ----- FAQ disclosures ----- */
@@ -378,57 +419,6 @@ document.addEventListener('DOMContentLoaded', () => {
         statsObserver.observe(section);
       });
     }
-
-  }
-
-  /* ----- Page transitions -----
-     Intercept internal link clicks, fade the body out, then navigate.
-     Browser back/forward is handled via the pageshow event, which fires
-     on fresh loads AND on bfcache restores — so we always strip the
-     leaving state when a page becomes visible. */
-  if (!prefersReduced) {
-
-    window.addEventListener('pageshow', () => {
-      document.body.classList.remove('is-leaving');
-    });
-
-    const isInternalNav = (e, anchor) => {
-      if (e.defaultPrevented) return false;
-      if (e.button !== 0) return false;
-      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return false;
-      if (anchor.target && anchor.target !== '' && anchor.target !== '_self') return false;
-      if (anchor.hasAttribute('download')) return false;
-
-      const href = anchor.getAttribute('href');
-      if (!href) return false;
-      if (href.startsWith('#'))       return false;
-      if (href.startsWith('mailto:')) return false;
-      if (href.startsWith('tel:'))    return false;
-
-      let url;
-      try { url = new URL(anchor.href, window.location.href); }
-      catch (err) { return false; }
-
-      if (url.origin !== window.location.origin) return false;
-
-      /* Same-page hash link (e.g. /about/#approach while on /about) */
-      if (url.pathname === window.location.pathname && url.hash && !url.search) return false;
-
-      return true;
-    };
-
-    document.addEventListener('click', (e) => {
-      const anchor = e.target.closest('a[href]');
-      if (!anchor) return;
-      if (!isInternalNav(e, anchor)) return;
-
-      e.preventDefault();
-      const destination = anchor.href;
-      document.body.classList.add('is-leaving');
-      window.setTimeout(() => {
-        window.location.href = destination;
-      }, 250);
-    });
 
   }
 

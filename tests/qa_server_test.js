@@ -8,16 +8,16 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 async function availablePortPair() {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const candidate = 20000 + crypto.randomInt(20000);
     const first = net.createServer();
     const second = net.createServer();
     try {
-      first.listen(0, '127.0.0.1');
+      first.listen(candidate, '127.0.0.1');
       await once(first, 'listening');
-      const port = first.address().port;
-      second.listen(port + 1, '127.0.0.1');
+      second.listen(candidate + 1, '127.0.0.1');
       await once(second, 'listening');
-      return port;
+      return candidate;
     } catch (error) {
       if (error.code !== 'EADDRINUSE' && error.code !== 'ERR_SOCKET_BAD_PORT') throw error;
     } finally {

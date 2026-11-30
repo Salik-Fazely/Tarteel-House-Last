@@ -49,7 +49,7 @@ function createClassList(initial = []) {
 }
 
 
-function createFixture({ mobile = true } = {}) {
+function createFixture({ mobile = true, lang = 'en' } = {}) {
   const documentTarget = createEventTarget();
   const mediaTarget = createEventTarget();
   const windowTarget = createEventTarget();
@@ -74,6 +74,7 @@ function createFixture({ mobile = true } = {}) {
 
   const document = {
     ...documentTarget,
+    documentElement: { lang },
     activeElement: null,
     querySelectorAll(selector) {
       return selector === '.nav__link' ? links : [];
@@ -224,4 +225,17 @@ test('desktop initialization leaves the navigation available without stale mobil
   assert.equal(navMenu.hidden, false);
   assert.equal(navMenu.inert, false);
   assert.equal(navMenu.hasAttribute('inert'), false);
+});
+
+
+test('mobile menu toggle uses localized Persian and Turkish aria-labels', () => {
+  const fa = createFixture({ lang: 'fa' });
+  assert.equal(fa.navToggle.getAttribute('aria-label'), 'باز کردن منوی ناوبری');
+  fa.navToggle.dispatch('click');
+  assert.equal(fa.navToggle.getAttribute('aria-label'), 'بستن منوی ناوبری');
+
+  const tr = createFixture({ lang: 'tr' });
+  assert.equal(tr.navToggle.getAttribute('aria-label'), 'Gezinme menüsünü aç');
+  tr.navToggle.dispatch('click');
+  assert.equal(tr.navToggle.getAttribute('aria-label'), 'Gezinme menüsünü kapat');
 });

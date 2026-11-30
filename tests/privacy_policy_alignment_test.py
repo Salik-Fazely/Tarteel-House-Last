@@ -63,11 +63,12 @@ class PrivacyPolicyAlignmentTests(unittest.TestCase):
 
     def test_date_and_optional_consent_behavior_are_disclosed(self):
         for wording in (
-            "Last updated: 4 September 2026",
+            "Last updated: 30 November 2026",
             "Analytics and advertising measurement choices",
             "Google Analytics 4",
             "OpenAI Ads Measurement Pixel",
             "Accept measurement",
+            "Neither Google Analytics nor the OpenAI Pixel script is loaded until you explicitly select",
             "measurement-event pings are not sent",
             "legal basis for optional analytics and advertising measurement is your consent",
             "website, lesson information, booking form, or any Tarteel House service",
@@ -78,6 +79,7 @@ class PrivacyPolicyAlignmentTests(unittest.TestCase):
             "Cookie settings",
             "applies going forward",
             "attempts to remove first-party Google Analytics cookies",
+            "OpenAI click-reference cookie",
             "disables future Google Analytics collection",
             "in-progress booking details stay open",
         ):
@@ -116,9 +118,11 @@ class PrivacyPolicyAlignmentTests(unittest.TestCase):
 
     def test_custom_events_and_only_their_approved_parameters_are_disclosed(self):
         expected = {
-            "trial_cta_click": ("source_path", "destination_path", "cta_text"),
-            "trial_form_start": ("source_path", "form_id"),
-            "trial_form_submit_attempt": ("source_path", "form_id"),
+            "trial_cta_click": ("source_path", "destination_path", "cta_text", "page_language"),
+            "whatsapp_click": ("source_path", "page_language"),
+            "trial_form_start": ("source_path", "form_id", "page_language"),
+            "trial_form_submit_attempt": ("source_path", "form_id", "page_language"),
+            "trial_booking_confirmed": ("source_path", "page_language"),
         }
         for event, parameters in expected.items():
             self.assertIn(event, self.text)

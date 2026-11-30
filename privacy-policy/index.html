@@ -26,13 +26,14 @@
   <link rel="apple-touch-icon" href="/assets/logo/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@300;400;500;600&family=Amiri:ital,wght@0,400;0,700;1,400&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,300;1,9..144,400&display=swap" />
-  <link rel="stylesheet" href="/assets/css/styles.css?v=20261125-2" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=Fraunces:ital,opsz,wght@1,9..144,400&display=swap" />
+  <link rel="stylesheet" href="/assets/css/styles.css?v=20261130-1" />
 </head>
 <body>
 
   <!-- SHARED HEADER:START -->
   <header class="site-header" id="top">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <div class="container">
       <nav class="nav" aria-label="Main navigation">
         <a href="/" class="nav__logo" aria-label="Tarteel House &mdash; home">
@@ -86,7 +87,7 @@
         <p class="eyebrow">LEGAL</p>
         <h1 class="legal-hero__headline">Privacy Policy</h1>
         <p class="legal-hero__sub">How Tarteel House handles the personal data shared by families who contact us, book a trial, or use our one-to-one Qur&rsquo;an learning service for children.</p>
-        <p class="legal-hero__meta">Last updated: 4 September 2026</p>
+        <p class="legal-hero__meta">Last updated: 30 November 2026</p>
         <div class="legal-hero__ornament" aria-hidden="true">
           <span class="legal-hero__ornament-line"></span>
           <span class="legal-hero__ornament-dot"></span>
@@ -320,7 +321,7 @@
           <section class="legal-section" id="cookies">
             <span class="legal-section__number">Section 11</span>
             <h2 class="legal-section__heading">Analytics and advertising measurement choices</h2>
-            <p>Tarteel House uses Google Analytics 4 to understand website usage and the OpenAI Ads Measurement Pixel to attribute genuinely successful Free Trial requests to ads. Both are optional. Google Analytics is not loaded until you explicitly select &ldquo;Accept measurement&rdquo;. The OpenAI Pixel is initialized with measurement disabled; while consent is missing or rejected, measurement-event pings are not sent. The legal basis for optional analytics and advertising measurement is your consent.</p>
+            <p>Tarteel House uses Google Analytics 4 to understand website usage and the OpenAI Ads Measurement Pixel to attribute genuinely successful Free Trial requests to ads. Both are optional. Neither Google Analytics nor the OpenAI Pixel script is loaded until you explicitly select &ldquo;Accept measurement&rdquo;; while consent is missing or rejected, measurement scripts are not requested and measurement-event pings are not sent. The legal basis for optional analytics and advertising measurement is your consent.</p>
             <p>You may reject measurement without losing access to the website, lesson information, booking form, or any Tarteel House service.</p>
 
             <h3 class="legal-section__subheading">What Google Analytics may collect</h3>
@@ -340,17 +341,19 @@
             <p>Only after the Free Trial request is genuinely successful, we send the standard <code>lead_created</code> event with the <code>customer_action</code> data type. We do not manually send OpenAI parent or child names, email addresses, telephone or WhatsApp numbers, ages, city, lesson preferences, notes, or other booking-form field values.</p>
 
             <h3 class="legal-section__subheading" id="analytics-events">Booking-funnel events</h3>
-            <p>When measurement is accepted, we use three Google Analytics custom events to understand how visitors move through the trial-booking funnel:</p>
+            <p>When measurement is accepted, we use five Google Analytics custom events to understand how visitors move through the trial-booking funnel and pre-booking contact options:</p>
             <ul>
-              <li><code>trial_cta_click</code> records an internal click leading to the Book Trial page. Its parameters are <code>source_path</code>, <code>destination_path</code>, and <code>cta_text</code>.</li>
-              <li><code>trial_form_start</code> records that someone began interacting with the booking form. Its parameters are <code>source_path</code> and a fixed <code>form_id</code>.</li>
-              <li><code>trial_form_submit_attempt</code> records a valid client-side submission attempt. Its parameters are <code>source_path</code> and a fixed <code>form_id</code>. It does not prove that a booking was confirmed or received by our backend.</li>
+              <li><code>trial_cta_click</code> records an internal click leading to a Book Trial page. Its parameters are <code>source_path</code>, <code>destination_path</code>, <code>cta_text</code>, and <code>page_language</code>.</li>
+              <li><code>whatsapp_click</code> records a click on an official Tarteel House WhatsApp link. Its parameters are <code>source_path</code> and <code>page_language</code>. It does not record message text or phone numbers.</li>
+              <li><code>trial_form_start</code> records that someone began interacting with the booking form. Its parameters are <code>source_path</code>, a fixed <code>form_id</code>, and <code>page_language</code>.</li>
+              <li><code>trial_form_submit_attempt</code> records a valid client-side submission attempt. Its parameters are <code>source_path</code>, a fixed <code>form_id</code>, and <code>page_language</code>. It does not prove that a booking was confirmed or received by our backend.</li>
+              <li><code>trial_booking_confirmed</code> records a genuinely confirmed Free Trial request after our booking backend returns an authenticated success receipt verified in browser session storage. Its parameters are <code>source_path</code> and <code>page_language</code>. The temporary receipt token is removed from the page URL before analytics is configured and is never sent as an event parameter.</li>
             </ul>
             <p>We do not intentionally send Google Analytics parent or child names, email addresses, telephone or WhatsApp numbers, ages, city, selected lesson language, learning level, preferred schedule, notes, or any booking-form field value.</p>
 
             <h3 class="legal-section__subheading">Your choice and withdrawal</h3>
             <p>Your measurement choice is stored locally on your device for 12 months in browser local storage under <code>tarteelhouse.analyticsConsent</code>. This storage remembers whether you accepted or rejected measurement; it is not an advertising profile. Because this choice now covers advertising measurement as well as analytics, a previous analytics-only acceptance is not reused and you will be asked to choose again; a previous rejection remains respected.</p>
-            <p>You can change or withdraw your choice at any time using the persistent &ldquo;Cookie settings&rdquo; control in the footer. Withdrawing consent applies going forward. The site disables future Google Analytics collection, tells the OpenAI Pixel to stop future measurement events, and attempts to remove first-party Google Analytics cookies for the Tarteel House domain. Your page and any in-progress booking details stay open.</p>
+            <p>You can change or withdraw your choice at any time using the persistent &ldquo;Cookie settings&rdquo; control in the footer. Withdrawing consent applies going forward. The site disables future Google Analytics collection, tells the OpenAI Pixel (if loaded) to stop future measurement events, and attempts to remove first-party Google Analytics cookies (<code>_ga</code> and <code>_ga_*</code>) and the OpenAI click-reference cookie (<code>__oppref</code>) for the Tarteel House domain. Your page and any in-progress booking details stay open.</p>
 
             <h3 class="legal-section__subheading">Cookies, local storage, and session storage</h3>
             <div class="comparison-table-wrapper" role="region" aria-label="Measurement storage details (scroll horizontally on small screens)" tabindex="0">
@@ -389,7 +392,7 @@
                   <td>OpenAI Ads Measurement Pixel</td>
                   <td>Stores the privacy-preserving OpenAI ad click reference for later conversion attribution</td>
                   <td>Controlled by the OpenAI Pixel and subject to browser restrictions</td>
-                  <td>For an eligible OpenAI ad click, subject to the Pixel&rsquo;s consent behavior</td>
+                  <td>Only after measurement is accepted, for an eligible OpenAI ad click</td>
                 </tr>
                 <tr>
                   <td><code>_ga</code></td>
@@ -516,9 +519,9 @@
   </footer>
   <!-- SHARED FOOTER:END -->
 
-  <script src="/assets/js/consent.js?v=20261125-2"></script>
-  <script src="/assets/js/analytics-events.js?v=20261125-2"></script>
-  <script src="/assets/js/main.js?v=20261014-1"></script>
+  <script src="/assets/js/consent.js?v=20261130-1"></script>
+  <script src="/assets/js/analytics-events.js?v=20261130-1"></script>
+  <script src="/assets/js/main.js?v=20261130-1"></script>
 
 </body>
 </html>
