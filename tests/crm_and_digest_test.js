@@ -232,6 +232,31 @@ test('markConfirmedTestRows updates only blank/New lead target rows and preserve
   assert.equal(view.appendedRows[3][statusIdx], 'New Lead');
 });
 
+test('extractTeacherCapacityRows_ ignores blank separator and lower Language summary table', () => {
+  const view = appFixture();
+  const cHeaders = [
+    'teacher_name', 'teaching_languages', 'weekly_slot_capacity', 'active_weekly_lessons',
+    'remaining_weekly_slots', 'accepting_trials', 'open_trial_slots_this_week', 'notes',
+  ];
+  const cValues = [
+    ['Farkhonda Jami', 'Turkish, Persian', '', '', '', '', '', ''],
+    ['Foruhar Rahmani', 'Persian, English', '', '', '', '', '', ''],
+    ['Fareshta Suroush', 'Persian, English, Turkish', '', '', '', '', '', ''],
+    ['Sadiah Hamid', 'English, Arabic, Turkish, Persian', '', '', '', '', '', ''],
+    ['', '', '', '', '', '', '', ''],
+    ['', '', '', '', '', '', '', ''],
+    ['Language', 'Teachers', 'Remaining Weekly Slots', 'Bottleneck Watch (<=2 slots)', '', '', '', ''],
+    ['English', 3, 0, 'UNCONFIRMED', '', '', '', ''],
+    ['Arabic', 1, 0, 'UNCONFIRMED', '', '', '', ''],
+  ];
+  const extracted = view.context.extractTeacherCapacityRows_(cHeaders, cValues);
+  assert.equal(extracted.length, 4);
+  const evalResult = view.context.evaluateTeacherCapacity_(extracted, 2);
+  assert.equal(evalResult.configured, false);
+  assert.equal(evalResult.warnings.length, 1);
+  assert.match(evalResult.warnings[0], /not yet configured/i);
+});
+
 test('booking doPost remains fully compatible after CRM columns are appended to Bookings headers', () => {
   const view = appFixture({ initialHeaders: BASE_HEADERS });
   const output = view.context.doPost({ parameter: validParameters({ heard_about: 'ai-assistant' }) });

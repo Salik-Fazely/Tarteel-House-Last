@@ -249,6 +249,22 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
   };
 }
 
+/**
+ * Extracts only the top teacher rows from TeacherCapacity, stopping at the
+ * first blank separator row or the "Language" summary section header.
+ */
+function extractTeacherCapacityRows_(cHeaders, cValues) {
+  const capacityRows = [];
+  for (let i = 0; i < (cValues || []).length; i++) {
+    const row = cValues[i];
+    const obj = rowToObject_(cHeaders, row);
+    const name = String(obj.teacher_name == null ? '' : obj.teacher_name).trim();
+    if (!name || name.toLowerCase() === 'language') break;
+    capacityRows.push(obj);
+  }
+  return capacityRows;
+}
+
 function readDigestInputs_(targetSpreadsheetId) {
   const workbookId = resolveWorkbookId_(targetSpreadsheetId);
   const spreadsheet = SpreadsheetApp.openById(workbookId);
@@ -260,15 +276,12 @@ function readDigestInputs_(targetSpreadsheetId) {
   const bookingHeaders = bLastCol > 0 ? bookings.getRange(1, 1, 1, bLastCol).getValues()[0] : [];
   const bookingRows = bLastRow > 1 ? bookings.getRange(2, 1, bLastRow - 1, bLastCol).getValues() : [];
 
-  const capacityRows = [];
+  let capacityRows = [];
   const capacitySheet = spreadsheet.getSheetByName(CAPACITY_SHEET_NAME);
   if (capacitySheet && capacitySheet.getLastRow() > 1 && capacitySheet.getLastColumn() > 0) {
     const cHeaders = capacitySheet.getRange(1, 1, 1, capacitySheet.getLastColumn()).getValues()[0];
     const cValues = capacitySheet.getRange(2, 1, capacitySheet.getLastRow() - 1, capacitySheet.getLastColumn()).getValues();
-    cValues.forEach(function (row) {
-      const obj = rowToObject_(cHeaders, row);
-      if (String(obj.teacher_name || '').trim()) capacityRows.push(obj);
-    });
+    capacityRows = extractTeacherCapacityRows_(cHeaders, cValues);
   }
 
   return {
