@@ -30,6 +30,7 @@ PAGES = {
     "/fa/": "fa/index.html",
     "/fa/amoozesh-rokhani-quran-koodakan/": "fa/amoozesh-rokhani-quran-koodakan/index.html",
     "/fa/book-trial/": "fa/book-trial/index.html",
+    "/fa/success/": "fa/success/index.html",
     "/faq/": "faq/index.html",
     "/female-quran-teacher-for-kids/": "female-quran-teacher-for-kids/index.html",
     "/how-it-works/": "how-it-works/index.html",
@@ -48,7 +49,9 @@ PAGES = {
     "/tr/": "tr/index.html",
     "/tr/book-trial/": "tr/book-trial/index.html",
     "/tr/cocuklar-icin-online-elifba/": "tr/cocuklar-icin-online-elifba/index.html",
+    "/tr/success/": "tr/success/index.html",
 }
+NOINDEX_SUCCESS_PATHS = {"/success/", "/fa/success/", "/tr/success/"}
 ARTICLES = {
     "/blog/child-refuses-quran-practice/": "/assets/blog/child-refuses-quran-practice-og.jpg",
     "/blog/help-children-memorize-short-surahs/": "/assets/blog/help-children-memorize-short-surahs-og.jpg",
@@ -202,7 +205,7 @@ class TechnicalSeoTests(unittest.TestCase):
             self.assertEqual(1, len(page.meta["description"]), path)
             self.assertEqual(1, len(page.h1s), path)
             self.assertFalse([key for key, count in Counter(page.ids).items() if count > 1], path)
-            if path == "/success/":
+            if path in NOINDEX_SUCCESS_PATHS:
                 self.assertEqual(["noindex, follow"], page.meta["robots"])
                 self.assertNotIn(canonical, sitemap)
             else:
@@ -243,7 +246,7 @@ class TechnicalSeoTests(unittest.TestCase):
             **ARTICLES,
         }
         for path, relative in PAGES.items():
-            if path == "/success/":
+            if path in NOINDEX_SUCCESS_PATHS:
                 continue
             page = parse(relative)
             expected_type = "article" if path in ARTICLES else "website"
@@ -318,7 +321,7 @@ class TechnicalSeoTests(unittest.TestCase):
 
     def test_robots_sitemap_clean_links_and_redirect_shims(self):
         sitemap_root, sitemap = sitemap_urls()
-        expected = {BASE_URL + path for path in PAGES if path != "/success/"}
+        expected = {BASE_URL + path for path in PAGES if path not in NOINDEX_SUCCESS_PATHS}
         self.assertEqual(expected, sitemap)
         self.assertFalse(sitemap_root.findall(".//{*}lastmod"))
         self.assertFalse(sitemap_root.findall(".//{*}priority"))

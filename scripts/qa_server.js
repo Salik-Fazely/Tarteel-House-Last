@@ -61,7 +61,8 @@ function harness() {
       if(form){
         const fill=document.createElement('button'); fill.type='button';fill.textContent='Fill synthetic QA details';
         fill.onclick=()=>{
-          const sample={child_name:'QA Child',child_age:'8',quran_level:'complete-beginner',session_language:'english',parent_name:'QA Parent',country:'Spain',email:'qa.parent@example.invalid',whatsapp:'+34000000000',preferred_days:'mon',preferred_time:'afternoon',city_region:'QA City',consent:'yes'};
+          const checkedLang=form.querySelector('input[name="session_language"]:checked')?.value;
+          const sample={child_name:'QA Child',child_age:'8',quran_level:'complete-beginner',session_language:checkedLang||'english',parent_name:'QA Parent',country:'Spain',email:'qa.parent@example.invalid',whatsapp:'+34000000000',preferred_days:'mon',preferred_time:'afternoon',city_region:'QA City',consent:'yes'};
           for(const [name,value] of Object.entries(sample)) for(const field of form.querySelectorAll('[name="'+name+'"]')) {
             if(field.type==='radio'||field.type==='checkbox') field.checked=field.value===value;
             else field.value=value;
@@ -185,7 +186,7 @@ function stats(context = runtime()) {
 const handler = async(req,res)=>{
   try {
     const url=new URL(req.url,origin);
-    if(url.pathname==='/__qa/') return send(res,`<!doctype html><meta name="viewport" content="width=device-width"><h1>Local booking QA</h1><p>All bookings use in-memory fakes; no external writes. Use qa.parent@example.invalid and synthetic names only.</p><ul>${['success','sheet-failure','mail-failure','quota-zero','rate-limit'].map(mode=>`<li><a href="/book-trial/?qa_reset=1&qa_mode=${mode}&qa_pixel=stub">${mode}</a></li>`).join('')}<li><a href="/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=blocked">Blocked Pixel</a></li><li><a href="/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=throw">Throwing Pixel</a></li><li><a href="/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=ga-throw">Throwing GA</a></li><li><a href="/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=missing">Missing measurement files on booking page</a></li><li><a href="/?qa_reset=1&qa_pixel=stub">Homepage with fresh consent</a></li></ul><a href="/__qa/stats">Counts</a><form action="/__qa/recover" method="post"><button>Advance local clock 15 minutes and recover notifications</button></form>`);
+    if(url.pathname==='/__qa/') return send(res,`<!doctype html><meta name="viewport" content="width=device-width"><h1>Local booking QA</h1><p>All bookings use in-memory fakes; no external writes. Use qa.parent@example.invalid and synthetic names only.</p><ul>${['success','sheet-failure','mail-failure','quota-zero','rate-limit'].map(mode=>`<li><a href="/book-trial/?qa_reset=1&qa_mode=${mode}&qa_pixel=stub">${mode}</a></li>`).join('')}<li><a href="/fa/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=stub">Persian booking (/fa/book-trial/)</a></li><li><a href="/tr/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=stub">Turkish booking (/tr/book-trial/)</a></li><li><a href="/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=blocked">Blocked Pixel</a></li><li><a href="/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=throw">Throwing Pixel</a></li><li><a href="/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=ga-throw">Throwing GA</a></li><li><a href="/book-trial/?qa_reset=1&qa_mode=success&qa_pixel=missing">Missing measurement files on booking page</a></li><li><a href="/?qa_reset=1&qa_pixel=stub">Homepage with fresh consent</a></li></ul><a href="/__qa/stats">Counts</a><form action="/__qa/recover" method="post"><button>Advance local clock 15 minutes and recover notifications</button></form>`);
     if(url.pathname==='/__qa/stats') return send(res,JSON.stringify(stats()),'application/json');
     if(url.pathname==='/__qa/recover') {
       if(req.method!=='POST')return send(res,'Use POST for local notification recovery.','text/plain',405);
@@ -197,7 +198,7 @@ const handler = async(req,res)=>{
     }
     if(url.pathname==='/__qa/pixel.js'||url.pathname==='/__qa/gtag.js') return send(res,'/* SDK intentionally replaced by local QA recorder. */','text/javascript');
     if(url.pathname==='/__qa/booking'&&req.method==='POST'){
-      let body='';for await(const chunk of req){body+=chunk;if(body.length>32000)return send(res,'Request too large','text/plain',413);}
+      let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body,'utf8')>65536)return send(res,'Request too large','text/plain',413);}
       const parameters=new URLSearchParams(body);
       if(parameters.get('email')!=='qa.parent@example.invalid')return send(res,'Use the synthetic QA email only.','text/plain',400);
       requests++;
@@ -224,6 +225,7 @@ const handler = async(req,res)=>{
       if(url.searchParams.get('qa_pixel')==='missing') body=body.replace(/<script src="\/assets\/js\/(?:consent|analytics-events)\.js(?:\?[^"]*)?"><\/script>/g,'<!-- Measurement file unavailable in this local fixture. -->');
     }
     if(filename.endsWith(path.join('assets','js','consent.js'))) body=body.toString().replaceAll('https://bzrcdn.openai.com/sdk/oaiq.min.js','/__qa/pixel.js').replaceAll('https://www.googletagmanager.com/gtag/js','/__qa/gtag.js');
+    if(filename.endsWith(path.join('assets','js','booking-form.js'))) body=body.toString().replace(String.raw`RESPONSE_ORIGIN_PATTERN.test(origin)`, `(${JSON.stringify(responseOrigin)} === origin)`);
     send(res,body,{'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'}[ext]||'text/plain');
   }catch(error){send(res,`Local QA fixture error: ${escape(error.message)}`,'text/plain',500);}
 };

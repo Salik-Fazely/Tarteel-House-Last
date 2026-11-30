@@ -13,6 +13,12 @@ VERSIONED_ASSETS = {
     "/assets/js/main.js",
 }
 MAIN_VERSION = "20261130-1"
+BOOKING_FORM_VERSION = "20261130-2"
+BOOKING_PAGES = (
+    "book-trial/index.html",
+    "fa/book-trial/index.html",
+    "tr/book-trial/index.html",
+)
 
 
 class AssetParser(HTMLParser):
@@ -32,7 +38,7 @@ class AssetVersioningTests(unittest.TestCase):
     def test_every_public_page_uses_the_current_version_for_each_shared_asset(self):
         pages = [path for path in ROOT.rglob("*.html")
                  if "<!-- SHARED FOOTER:START -->" in path.read_text(encoding="utf-8")]
-        self.assertEqual(36, len(pages))
+        self.assertEqual(38, len(pages))
         for page in pages:
             with self.subTest(page=str(page.relative_to(ROOT))):
                 parser = AssetParser()
@@ -46,6 +52,16 @@ class AssetVersioningTests(unittest.TestCase):
                     self.assertEqual("", url.fragment)
                     self.assertEqual("", url.netloc)
                     self.assertTrue((ROOT / url.path.lstrip("/")).is_file())
+
+    def test_booking_pages_share_the_versioned_booking_form_script(self):
+        expected = f"/assets/js/booking-form.js?v={BOOKING_FORM_VERSION}"
+        self.assertTrue((ROOT / "assets/js/booking-form.js").is_file())
+        for relative in BOOKING_PAGES:
+            with self.subTest(page=relative):
+                parser = AssetParser()
+                parser.feed((ROOT / relative).read_text(encoding="utf-8"))
+                booking_refs = [url for url in parser.urls if urlsplit(url).path == "/assets/js/booking-form.js"]
+                self.assertEqual([expected], booking_refs)
 
 
 if __name__ == "__main__":

@@ -97,6 +97,22 @@ class SecurityHeadersTests(unittest.TestCase):
         csp_raw = self.global_headers["Content-Security-Policy"]
         self.assertIsNone(re.search(r"\*-[a-z0-9]", csp_raw, re.I))
 
+    def test_csp_script_src_disallows_unsafe_inline_and_public_pages_have_no_inline_scripts(self):
+        self.assertNotIn("'unsafe-inline'", self.csp.get("script-src", []))
+        for page in sorted(ROOT.rglob("*.html")):
+            if "node_modules" in page.parts:
+                continue
+            source = page.read_text(encoding="utf-8")
+            if "<!-- SHARED FOOTER:START -->" not in source:
+                continue
+            for tag, body in re.findall(r"<script([^>]*)>([\s\S]*?)</script>", source, re.I):
+                if 'type="application/ld+json"' in tag.lower():
+                    continue
+                if "src=" in tag.lower():
+                    self.assertEqual("", body.strip(), page.relative_to(ROOT))
+                else:
+                    self.fail(f"Unexpected inline executable script in {page.relative_to(ROOT)}")
+
 
 if __name__ == "__main__":
     unittest.main()

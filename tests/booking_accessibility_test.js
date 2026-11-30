@@ -5,11 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 
-const html = fs.readFileSync(path.join(__dirname, '../book-trial/index.html'), 'utf8');
-const inlineScripts = Array.from(html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))
-  .map(match => match[1])
-  .filter(script => script.trim());
-const source = inlineScripts.at(-1);
+const bookingFormModule = require('../assets/js/booking-form.js');
+const source = fs.readFileSync(path.join(__dirname, '../assets/js/booking-form.js'), 'utf8');
 
 
 function listenerTarget() {
@@ -27,7 +24,15 @@ function listenerTarget() {
 }
 
 
-function bookingFixture({ valid = true, enhanced = false, search = '', referrer = '' } = {}) {
+function bookingFixture({
+  valid = true,
+  enhanced = false,
+  search = '',
+  referrer = '',
+  lang = 'en',
+  pagePath = '/book-trial/',
+  redirectValue = '/success/',
+} = {}) {
   const formEvents = listenerTarget();
   const selectedDays = [
     {
@@ -52,11 +57,13 @@ function bookingFixture({ valid = true, enhanced = false, search = '', referrer 
     setCustomValidity(message) { this.validationMessage = message; },
   };
   const status = { hidden: true, textContent: '' };
+  const formHelp = { hidden: true };
   const windowEvents = listenerTarget();
   let reportValidityCalls = 0;
   let fetchCalls = 0;
   let formDataCalls = 0;
-  const location = { href: `https://www.tarteelhouse.com/book-trial/${search}`, origin: 'https://www.tarteelhouse.com', assign(url) { this.href = url; } };
+  const recordedDestinations = [];
+  const location = { href: `https://www.tarteelhouse.com${pagePath}${search}`, origin: 'https://www.tarteelhouse.com', assign(url) { this.href = url; } };
   const languageRadios = {
     'session-language-english': { type: 'radio', name: 'session_language', value: 'english', checked: false },
     'session-language-arabic': { type: 'radio', name: 'session_language', value: 'arabic', checked: false },
@@ -66,7 +73,7 @@ function bookingFixture({ valid = true, enhanced = false, search = '', referrer 
   const fields = {
     'submission-id': { value: '' },
     'response-token': { value: '' },
-    'success-redirect': { value: '/success/' },
+    'success-redirect': { value: redirectValue },
   };
   const responseFrame = { name: 'trial-booking-response', contentWindow: {} };
   const timers = new Map();
@@ -97,11 +104,14 @@ function bookingFixture({ valid = true, enhanced = false, search = '', referrer 
   FormDataMock.prototype.append = function() {};
 
   const document = {
+    readyState: 'complete',
+    documentElement: { lang },
     referrer,
     getElementById(id) {
       return {
         'trial-form': form,
         'trial-form-status': status,
+        'trial-form-help': formHelp,
         'trial-booking-response': enhanced ? responseFrame : null,
         'whatsapp': whatsapp,
         ...languageRadios,
@@ -124,6 +134,12 @@ function bookingFixture({ valid = true, enhanced = false, search = '', referrer 
     FormData: FormDataMock,
     URL,
     window: { ...windowEvents, location,
+      TarteelHouseAnalytics: {
+        recordSuccessfulBooking(destination) {
+          recordedDestinations.push(destination);
+          return true;
+        },
+      },
       crypto: enhanced ? { randomUUID() { randomCalls += 1; return `d5f44c60-bc21-48f6-8d66-${String(randomCalls).padStart(12, '0')}`; } } : null,
       setTimeout(callback) { nextTimer += 1; timers.set(nextTimer, callback); return nextTimer; },
       clearTimeout(timer) { timers.delete(timer); },
@@ -156,7 +172,9 @@ function bookingFixture({ valid = true, enhanced = false, search = '', referrer 
     fields,
     fieldGroups,
     form,
+    formHelp,
     languageRadios,
+    recordedDestinations,
     get fetchCalls() { return fetchCalls; },
     get formDataCalls() { return formDataCalls; },
     get reportValidityCalls() { return reportValidityCalls; },
@@ -368,4 +386,71 @@ test('same-origin /fa/ and /tr/ referrers pre-select Persian or Turkish when ?la
 
   const crossOrigin = bookingFixture({ referrer: 'https://other.example/fa/' });
   assert.ok(Object.values(crossOrigin.languageRadios).every(radio => !radio.checked));
+});
+
+test('Persian and Turkish forms route confirmed bookings to localized success pages while keeping /success/ for Apps Script', () => {
+  const token = '11111111-2222-4333-8444-555555555555';
+  for (const [lang, pagePath, expectedPath] of [
+    ['fa', '/fa/book-trial/', '/fa/success/'],
+    ['tr', '/tr/book-trial/', '/tr/success/'],
+  ]) {
+    const view = bookingFixture({ enhanced: true, lang, pagePath });
+    assert.equal(view.fields['success-redirect'].value, 'https://www.tarteelhouse.com/success/');
+    view.fields['success-redirect'].value = `https://www.tarteelhouse.com/success/?booking=${token}`;
+    view.dispatchSubmit();
+    view.dispatchResponse();
+    assert.equal(view.location.href, `https://www.tarteelhouse.com${expectedPath}?booking=${token}`);
+    assert.deepEqual(view.recordedDestinations, [`https://www.tarteelhouse.com${expectedPath}?booking=${token}`]);
+  }
+});
+
+test('Persian and Turkish forms localize backend validation and rate-limit errors', () => {
+  const faView = bookingFixture({ enhanced: true, lang: 'fa', pagePath: '/fa/book-trial/' });
+  faView.dispatchSubmit();
+  faView.dispatchResponse({
+    data: {
+      type: 'tarteelhouse:booking-result',
+      status: 'error',
+      submission_id: faView.fields['submission-id'].value,
+      response_token: faView.fields['response-token'].value,
+      message: 'Too many new requests were received. This request was not saved. Please wait and try again.',
+    },
+  });
+  assert.match(faView.status.textContent, /تعداد درخواست/);
+  assert.equal(faView.formHelp.hidden, false);
+
+  const trView = bookingFixture({ enhanced: true, lang: 'tr', pagePath: '/tr/book-trial/' });
+  trView.dispatchSubmit();
+  trView.dispatchResponse({
+    data: {
+      type: 'tarteelhouse:booking-result',
+      status: 'error',
+      submission_id: trView.fields['submission-id'].value,
+      response_token: trView.fields['response-token'].value,
+      message: 'Your original request was already received, so these changes were not saved.',
+    },
+  });
+  assert.match(trView.status.textContent, /İlk başvurunuz zaten alındı/);
+  assert.equal(trView.formHelp.hidden, false);
+
+  assert.equal(
+    bookingFormModule.localizeServerError('en', 'Missing preferred days.'),
+    'Missing preferred days.'
+  );
+  assert.match(
+    bookingFormModule.localizeServerError('fa', 'Email address is not valid.'),
+    /ایمیل/
+  );
+  assert.match(
+    bookingFormModule.localizeServerError('tr', 'Privacy consent is required.'),
+    /Gizlilik onayı/
+  );
+});
+
+test('when enhanced response framing is unavailable, form target clears safely to native top-level POST', () => {
+  const view = bookingFixture({ valid: true, enhanced: false });
+  view.form.target = 'stale-frame';
+  const event = view.dispatchSubmit();
+  assert.equal(event.prevented, false);
+  assert.equal(view.form.target, '');
 });

@@ -21,8 +21,10 @@ const PAGES = [
   '/faq/',
   '/fa/book-trial/',
   '/fa/amoozesh-rokhani-quran-koodakan/',
+  '/fa/success/',
   '/tr/book-trial/',
   '/tr/cocuklar-icin-online-elifba/',
+  '/tr/success/',
 ];
 const WIDTHS = [320, 390, 940, 1280];
 
