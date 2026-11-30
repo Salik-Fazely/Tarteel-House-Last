@@ -23,6 +23,7 @@
   const BOOKING_PATH = '/book-trial/';
   const BOOKING_PATHS = new Set(['/book-trial/', '/fa/book-trial/', '/tr/book-trial/']);
   const SUCCESS_PATH = '/success/';
+  const SUCCESS_PATHS = new Set(['/success/', '/fa/success/', '/tr/success/']);
   const FORM_ID = 'trial-form';
   const INIT_FLAG = '__tarteelHouseAnalyticsEventsInitialized';
   const CONVERSION_STORAGE_KEY = 'tarteelhouse.trialConversionToken';
@@ -208,7 +209,8 @@
   }
 
   function successMarker(win) {
-    if (normalizedBookingPath(win.location.pathname) !== SUCCESS_PATH) return null;
+    const currentPath = normalizedBookingPath(win.location.pathname);
+    if (!SUCCESS_PATHS.has(currentPath)) return null;
 
     const storage = sessionStorageFor(win);
     if (!storage) return null;
@@ -219,7 +221,7 @@
       if (!token || !TOKEN_PATTERN.test(token)) return null;
       if (storage.getItem(CONVERSION_STORAGE_KEY) !== token) return null;
       if (storage.getItem(RECEIPT_STORAGE_KEY) !== token) return null;
-      return { storage, token };
+      return { storage, token, path: currentPath };
     } catch (error) {
       return null;
     }
@@ -243,7 +245,8 @@
     try {
       const destination = new URL(value, win.location.href);
       const token = destination.searchParams.get(CONVERSION_QUERY_PARAM);
-      if (destination.origin !== win.location.origin || destination.pathname !== SUCCESS_PATH ||
+      const destinationPath = normalizedBookingPath(destination.pathname);
+      if (destination.origin !== win.location.origin || !SUCCESS_PATHS.has(destinationPath) ||
           !TOKEN_PATTERN.test(token || '') || storage.getItem(CONVERSION_STORAGE_KEY) !== token) return false;
       storage.setItem(RECEIPT_STORAGE_KEY, token);
       return true;
@@ -252,17 +255,37 @@
     }
   }
 
-  function cleanSuccessUrl(win) {
+  function cleanSuccessUrl(win, targetPath) {
     try {
-      win.history.replaceState(win.history.state, '', SUCCESS_PATH);
+      const destination = new URL(win.location.href);
+      if (targetPath && SUCCESS_PATHS.has(targetPath)) {
+        destination.pathname = targetPath;
+      }
+      destination.searchParams.delete(CONVERSION_QUERY_PARAM);
+      const cleanPath = destination.pathname + (destination.search || '') + (destination.hash || '');
+      win.history.replaceState(win.history.state, '', cleanPath);
     } catch (error) {
       // Marker consumption still prevents a refresh from firing again.
     }
   }
 
-  function handleSuccessfulLead(win, consentApi) {
+  function stripStrayBookingParam(win) {
+    try {
+      const current = new URL(win.location.href);
+      if (!current.searchParams.has(CONVERSION_QUERY_PARAM)) return;
+      if (!SUCCESS_PATHS.has(normalizedBookingPath(current.pathname))) return;
+      cleanSuccessUrl(win, normalizedBookingPath(current.pathname));
+    } catch (error) {
+      // Ignore unavailable history or malformed locations.
+    }
+  }
+
+  function handleSuccessfulLead(win, doc, consentApi) {
     const marker = successMarker(win);
-    if (!marker) return;
+    if (!marker) {
+      stripStrayBookingParam(win);
+      return;
+    }
 
     let settled = false;
     const settle = () => {
@@ -272,8 +295,15 @@
 
       settled = true;
       const consumed = consumeMarker(marker);
-      cleanSuccessUrl(win);
-      if (status !== 'granted' || !consumed || typeof win.oaiq !== 'function') return;
+      cleanSuccessUrl(win, marker.path);
+      if (status !== 'granted' || !consumed) return;
+
+      sendEvent(win, consentApi, 'trial_booking_confirmed', {
+        source_path: marker.path,
+        page_language: pageLanguage(doc),
+      });
+
+      if (typeof win.oaiq !== 'function') return;
 
       try {
         win.oaiq('measure', 'lead_created', { type: 'customer_action' });
@@ -316,10 +346,11 @@
         source_path: win.location.pathname,
         destination_path: destinationPath,
         cta_text: normalizedCtaText(cta),
+        page_language: pageLanguage(doc),
       });
     });
 
-    handleSuccessfulLead(win, consentApi);
+    handleSuccessfulLead(win, doc, consentApi);
 
     const form = doc.getElementById(FORM_ID);
     if (!form) return;
@@ -332,6 +363,7 @@
       formStarted = sendEvent(win, consentApi, 'trial_form_start', {
         source_path: win.location.pathname,
         form_id: FORM_ID,
+        page_language: pageLanguage(doc),
       });
     };
 
@@ -359,6 +391,7 @@
       submitAttempted = sendEvent(win, consentApi, 'trial_form_submit_attempt', {
         source_path: win.location.pathname,
         form_id: FORM_ID,
+        page_language: pageLanguage(doc),
       });
     });
   }
@@ -370,6 +403,7 @@
     RECEIPT_STORAGE_KEY,
     FORM_ID,
     SUCCESS_PATH,
+    SUCCESS_PATHS,
     init,
     recordSuccessfulBooking,
   };

@@ -5,14 +5,14 @@ from urllib.parse import parse_qs, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE_VERSION = "20261125-2"
+RELEASE_VERSION = "20261130-1"
 VERSIONED_ASSETS = {
     "/assets/css/styles.css",
     "/assets/js/consent.js",
     "/assets/js/analytics-events.js",
     "/assets/js/main.js",
 }
-MAIN_VERSION = "20261014-1"
+MAIN_VERSION = "20261130-1"
 
 
 class AssetParser(HTMLParser):

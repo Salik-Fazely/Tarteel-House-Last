@@ -212,6 +212,7 @@ test('sends one privacy-safe CTA event without blocking navigation', () => {
       source_path: '/pricing/',
       destination_path: '/book-trial/',
       cta_text: 'Book a Free Trial',
+      page_language: 'en',
     },
   ]]);
 });
@@ -228,7 +229,7 @@ test('caps normalized CTA text at 100 characters without adding URL or form PII'
   const parameters = calls[0][2];
   assert.equal(parameters.cta_text.length, 100);
   assert.equal(parameters.cta_text, normalizedPrefix.slice(0, 100));
-  assert.deepEqual(Object.keys(parameters), ['source_path', 'destination_path', 'cta_text']);
+  assert.deepEqual(Object.keys(parameters), ['source_path', 'destination_path', 'cta_text', 'page_language']);
   assert.doesNotMatch(JSON.stringify(parameters), /visitor|Private Child Name/);
 });
 
@@ -241,21 +242,23 @@ test('tracks an internal button that leads to the canonical booking page', () =>
 });
 
 test('tracks localized Persian and Turkish booking CTAs without query or hash PII', () => {
-  for (const { sourcePath, href, destinationPath, text } of [
+  for (const { sourcePath, href, destinationPath, text, lang } of [
     {
       sourcePath: '/fa/',
       href: '/fa/book-trial/?email=parent%40example.com#trial-form',
       destinationPath: '/fa/book-trial/',
       text: 'رزرو جلسه آزمایشی رایگان',
+      lang: 'fa',
     },
     {
       sourcePath: '/tr/',
       href: '/tr/book-trial/?email=veli%40example.com#trial-form',
       destinationPath: '/tr/book-trial/',
       text: 'Ücretsiz Deneme Dersi Alın',
+      lang: 'tr',
     },
   ]) {
-    const { calls, document } = createEnvironment({ preference: 'granted', pathname: sourcePath });
+    const { calls, document } = createEnvironment({ preference: 'granted', pathname: sourcePath, lang });
     document.dispatch('click', { target: createCta({ href, text }).target });
     assert.deepEqual(calls, [[
       'event',
@@ -264,6 +267,7 @@ test('tracks localized Persian and Turkish booking CTAs without query or hash PI
         source_path: sourcePath,
         destination_path: destinationPath,
         cta_text: text,
+        page_language: lang,
       },
     ]], destinationPath);
   }
@@ -299,7 +303,7 @@ test('form start accepts input, change, or focus on an editable control', () => 
     assert.deepEqual(calls, [[
       'event',
       'trial_form_start',
-      { source_path: '/pricing/', form_id: 'trial-form' },
+      { source_path: '/pricing/', form_id: 'trial-form', page_language: 'en' },
     ]], type);
   }
 });
@@ -317,7 +321,7 @@ test('form start waits for a new post-consent interaction and fires at most once
   assert.deepEqual(calls, [[
     'event',
     'trial_form_start',
-    { source_path: '/pricing/', form_id: 'trial-form' },
+    { source_path: '/pricing/', form_id: 'trial-form', page_language: 'en' },
   ]]);
 });
 
@@ -349,7 +353,7 @@ test('submit attempt fires only for a valid submit, at most once, without preven
   assert.deepEqual(calls, [[
     'event',
     'trial_form_submit_attempt',
-    { source_path: '/pricing/', form_id: 'trial-form' },
+    { source_path: '/pricing/', form_id: 'trial-form', page_language: 'en' },
   ]]);
 });
 
@@ -414,11 +418,18 @@ test('the success page measures a lead only when its URL token exactly matches t
     sessionStorage: submitted.sessionStorage,
   });
 
-  assert.deepEqual(success.calls, [[
-    'measure',
-    'lead_created',
-    { type: 'customer_action' },
-  ]]);
+  assert.deepEqual(success.calls, [
+    [
+      'event',
+      'trial_booking_confirmed',
+      { source_path: '/success/', page_language: 'en' },
+    ],
+    [
+      'measure',
+      'lead_created',
+      { type: 'customer_action' },
+    ],
+  ]);
   assert.equal(success.sessionStorage.getItem(submitted.storageKey), null);
   assert.equal(success.historyCalls.length, 1);
   assert.equal(new URL(success.historyCalls[0][2], success.window.location.origin).pathname, '/success/');
@@ -484,11 +495,18 @@ test('an unknown consent decision waits for a consent change, then measures once
   granted.window.dispatch('tarteelhouse:measurement-consent-change', { detail: { status: 'granted' } });
   analyticsEvents.init(granted.window, granted.document, consent);
 
-  assert.deepEqual(granted.calls, [[
-    'measure',
-    'lead_created',
-    { type: 'customer_action' },
-  ]]);
+  assert.deepEqual(granted.calls, [
+    [
+      'event',
+      'trial_booking_confirmed',
+      { source_path: '/success/', page_language: 'en' },
+    ],
+    [
+      'measure',
+      'lead_created',
+      { type: 'customer_action' },
+    ],
+  ]);
   assert.equal(granted.sessionStorage.getItem(grantedSubmission.storageKey), null);
   assert.equal(granted.historyCalls.length, 1);
 
@@ -553,7 +571,7 @@ test('receipt recording accepts only our prepared token and success origin, and 
   assert.equal(analyticsEvents.recordSuccessfulBooking(submitted.window, submitted.redirect.href), true);
   const options = { preference: 'granted', withForm: false, withOaiq: true,
     href: submitted.redirect.href, sessionStorage: submitted.sessionStorage };
-  assert.equal(createEnvironment(options).calls.length, 1);
+  assert.equal(createEnvironment(options).calls.length, 2);
   assert.equal(createEnvironment(options).calls.length, 0);
   assert.equal(submitted.sessionStorage.entries().length, 0);
 });
@@ -595,7 +613,7 @@ test('failed marker removal suppresses measurement without interrupting the succ
   assert.equal(success.sessionStorage.getItem(analyticsEvents.CONVERSION_STORAGE_KEY), submitted.token);
 });
 
-test('an unavailable Pixel does not interrupt receipt cleanup or defer a duplicate conversion to refresh', () => {
+test('an unavailable Pixel still sends GA4 confirmation and cleans up receipt without deferring duplicates', () => {
   const submitted = submittedConversion();
   assert.equal(analyticsEvents.recordSuccessfulBooking(submitted.window, submitted.redirect.href), true);
   const options = { preference: 'granted', withForm: false,
@@ -603,10 +621,39 @@ test('an unavailable Pixel does not interrupt receipt cleanup or defer a duplica
 
   let success;
   assert.doesNotThrow(() => { success = createEnvironment(options); });
-  assert.deepEqual(success.calls, []);
+  assert.deepEqual(success.calls, [[
+    'event',
+    'trial_booking_confirmed',
+    { source_path: '/success/', page_language: 'en' },
+  ]]);
   assert.equal(success.historyCalls.length, 1);
   assert.deepEqual(submitted.sessionStorage.entries(), []);
   assert.deepEqual(createEnvironment({ ...options, withOaiq: true }).calls, []);
+});
+
+test('localized success pages record and measure receipt-verified conversions with page_language', () => {
+  for (const { path, lang } of [
+    { path: '/fa/success/', lang: 'fa' },
+    { path: '/tr/success/', lang: 'tr' },
+  ]) {
+    const submitted = submittedConversion();
+    const localizedHref = `https://www.tarteelhouse.com${path}?booking=${submitted.token}`;
+    assert.equal(analyticsEvents.recordSuccessfulBooking(submitted.window, localizedHref), true, path);
+    const success = createEnvironment({
+      preference: 'granted',
+      withForm: false,
+      withOaiq: true,
+      pathname: path,
+      href: localizedHref,
+      lang,
+      sessionStorage: submitted.sessionStorage,
+    });
+    assert.deepEqual(success.calls, [
+      ['event', 'trial_booking_confirmed', { source_path: path, page_language: lang }],
+      ['measure', 'lead_created', { type: 'customer_action' }],
+    ], path);
+    assert.equal(success.historyCalls[0][2], path, path);
+  }
 });
 
 test('sends consent-gated whatsapp_click with page path and language without blocking navigation or sending PII', () => {

@@ -67,10 +67,9 @@ REDIRECT_STUBS = (
 FONT_STYLESHEET = (
     "https://fonts.googleapis.com/css2?"
     "family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;"
-    "1,400;1,500;1,600&family=Inter:wght@300;400;500;600&"
-    "family=Amiri:ital,wght@0,400;0,700;1,400&"
-    "family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;"
-    "0,9..144,500;1,9..144,300;1,9..144,400&display=swap"
+    "1,400;1,500;1,600&family=Inter:wght@400;500;600&"
+    "family=Amiri:wght@400;700&"
+    "family=Fraunces:ital,opsz,wght@1,9..144,400&display=swap"
 )
 
 
@@ -211,10 +210,10 @@ class Branded404SocialTests(unittest.TestCase):
         page = parse_page("404.html")
 
         self.assertEqual(1, page.stylesheets.count(FONT_STYLESHEET))
-        self.assertEqual(1, page.stylesheets.count("/assets/css/styles.css?v=20261125-2"))
+        self.assertEqual(1, page.stylesheets.count("/assets/css/styles.css?v=20261130-1"))
         self.assertIn("/assets/logo/favicon.ico", page.icons)
-        self.assertEqual(1, source.count('<script src="/assets/js/consent.js?v=20261125-2"></script>'))
-        self.assertEqual(1, source.count('<script src="/assets/js/main.js?v=20261014-1"></script>'))
+        self.assertEqual(1, source.count('<script src="/assets/js/consent.js?v=20261130-1"></script>'))
+        self.assertEqual(1, source.count('<script src="/assets/js/main.js?v=20261130-1"></script>'))
 
     def test_404_is_not_listed_in_sitemap(self):
         sitemap = ET.parse(ROOT / "sitemap.xml").getroot()

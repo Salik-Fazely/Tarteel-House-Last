@@ -96,7 +96,7 @@ test('whatsapp_click stays disabled until measurement consent is granted', async
 test('Persian header stays in Persian and navigates to in-page Persian sections without switching to English', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/fa/?qa_reset=1&qa_pixel=stub');
-  await page.getByRole('button', { name: 'Reject measurement', exact: true }).click();
+  await page.getByRole('button', { name: 'رد سنجش', exact: true }).click();
 
   const headerText = await page.locator('header.site-header').innerText();
   expect(headerText).toContain('روند کار');
@@ -113,3 +113,45 @@ test('Persian header stays in Persian and navigates to in-page Persian sections 
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('fa');
   }
 });
+
+test('strict pre-consent gating loads neither GA4 nor OpenAI Pixel before acceptance or after rejection', async ({ page }) => {
+  await page.goto('/book-trial/?qa_reset=1&qa_pixel=stub');
+  const beforeScripts = await page.evaluate(() => [...document.scripts].map(s => s.src));
+  expect(beforeScripts.some(src => src.includes('pixel.js') || src.includes('oaiq') || src.includes('gtag'))).toBe(false);
+
+  await page.getByRole('button', { name: 'Reject measurement', exact: true }).click();
+  const afterRejectScripts = await page.evaluate(() => [...document.scripts].map(s => s.src));
+  expect(afterRejectScripts.some(src => src.includes('pixel.js') || src.includes('oaiq') || src.includes('gtag'))).toBe(false);
+
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Accept measurement', exact: true }).click();
+  const afterAcceptScripts = await page.evaluate(() => [...document.scripts].map(s => s.src));
+  expect(afterAcceptScripts.some(src => src.includes('pixel.js'))).toBe(true);
+  expect(afterAcceptScripts.some(src => src.includes('gtag.js'))).toBe(true);
+});
+
+for (const locale of [
+  { path: '/fa/', accept: 'پذیرش سنجش', reject: 'رد سنجش', dir: 'rtl' },
+  { path: '/tr/', accept: 'Ölçümü kabul et', reject: 'Ölçümü reddet', dir: null },
+]) {
+  test(`localized consent banner at 390px keeps equal prominence and zero overflow on ${locale.path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${locale.path}?qa_reset=1&qa_pixel=stub`);
+    const banner = page.locator('#analytics-consent');
+    await expect(banner).toBeVisible();
+    if (locale.dir) {
+      await expect(banner).toHaveAttribute('dir', locale.dir);
+    }
+    const accept = page.getByRole('button', { name: locale.accept, exact: true });
+    const reject = page.getByRole('button', { name: locale.reject, exact: true });
+    const [bannerBox, acceptBox, rejectBox] = await Promise.all([
+      banner.boundingBox(), accept.boundingBox(), reject.boundingBox(),
+    ]);
+    expect(Math.abs(acceptBox.width - rejectBox.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(acceptBox.height - rejectBox.height)).toBeLessThanOrEqual(2);
+    expect(bannerBox.height).toBeLessThanOrEqual(260);
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}

@@ -229,5 +229,8 @@ const handler = async(req,res)=>{
 };
 const server = http.createServer(handler);
 const responseServer = http.createServer(handler);
-server.listen(port,'127.0.0.1',()=>console.log(`Local-only QA: ${origin}/__qa/ ${baseline?'(baseline backend)':''}`));
-responseServer.listen(port+1,'127.0.0.1');
+server.listen(port, '127.0.0.1', () => {
+  responseServer.listen(port + 1, '127.0.0.1', () => {
+    console.log(`Local-only QA: ${origin}/__qa/ ${baseline?'(baseline backend)':''}`);
+  });
+});

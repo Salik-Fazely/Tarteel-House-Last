@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CONSENT_SCRIPT = '<script src="/assets/js/consent.js?v=20261125-2"></script>'
+CONSENT_SCRIPT = '<script src="/assets/js/consent.js?v=20261130-1"></script>'
 GA_PATTERNS = (
     "googletagmanager.com",
     "google-analytics.com",
@@ -48,7 +48,7 @@ class ConsentStaticTests(unittest.TestCase):
             source = page.read_text(encoding="utf-8")
             relative = page.relative_to(ROOT)
             self.assertEqual(1, source.count(CONSENT_SCRIPT), relative)
-            self.assertLess(source.index(CONSENT_SCRIPT), source.index('<script src="/assets/js/main.js?v=20261014-1"></script>'), relative)
+            self.assertLess(source.index(CONSENT_SCRIPT), source.index('<script src="/assets/js/main.js?v=20261130-1"></script>'), relative)
 
     def test_no_html_contains_an_unconditional_ga_loader(self):
         for page in ROOT.rglob("*.html"):
@@ -75,9 +75,18 @@ class ConsentStaticTests(unittest.TestCase):
             "Reject measurement",
             "Privacy Policy",
             "Cookie settings",
+            "انتخاب‌های حریم خصوصی شما",
+            "پذیرش سنجش",
+            "رد سنجش",
+            "تنظیمات کوکی",
+            "Gizlilik tercihleriniz",
+            "Ölçümü kabul et",
+            "Ölçümü reddet",
+            "Çerez ayarları",
         ):
             self.assertIn(copy, source)
         self.assertEqual(3, len(re.findall(r"makeElement\(doc, ['\"]button['\"]", source)))
+        self.assertNotIn("consent.loadOpenAiPixel(window, document)", source)
 
     def test_consent_choice_focus_does_not_scroll_the_page(self):
         source = (ROOT / "assets/js/consent.js").read_text(encoding="utf-8")

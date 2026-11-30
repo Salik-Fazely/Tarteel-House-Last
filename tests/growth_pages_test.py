@@ -230,7 +230,9 @@ class TurkishPageTests(unittest.TestCase):
         header_anchors = [
             link["attrs"]["href"]
             for link in self.page.links
-            if link["region"] == "header" and link["attrs"]["href"].startswith("#")
+            if link["region"] == "header"
+            and link["attrs"]["href"].startswith("#")
+            and "skip-link" not in link["attrs"].get("class", "").split()
         ]
         self.assertEqual(TURKISH_NAV_ANCHORS, header_anchors)
         for link in self.page.links:
@@ -297,7 +299,9 @@ class PersianPageTests(unittest.TestCase):
         header_anchors = [
             link["attrs"]["href"]
             for link in self.page.links
-            if link["region"] == "header" and link["attrs"]["href"].startswith("#")
+            if link["region"] == "header"
+            and link["attrs"]["href"].startswith("#")
+            and "skip-link" not in link["attrs"].get("class", "").split()
         ]
         self.assertEqual(PERSIAN_NAV_ANCHORS, header_anchors)
         for link in self.page.links:
