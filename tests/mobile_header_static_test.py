@@ -32,6 +32,12 @@ LOCALIZED_CTA = {
         "full": "جلسه رایگان",
         "short": "آزمایشی",
     },
+    "fa/ramadan/index.html": {
+        "href": "/fa/book-trial/",
+        "aria-label": "رزرو جلسه آزمایشی رایگان",
+        "full": "جلسه رایگان",
+        "short": "آزمایشی",
+    },
     "fa/success/index.html": {
         "href": "/fa/book-trial/",
         "aria-label": "رزرو جلسه آزمایشی رایگان",
@@ -51,6 +57,12 @@ LOCALIZED_CTA = {
         "short": "Deneme",
     },
     "tr/cocuklar-icin-online-elifba/index.html": {
+        "href": "/tr/book-trial/",
+        "aria-label": "Ücretsiz deneme dersi alın",
+        "full": "Ücretsiz Deneme",
+        "short": "Deneme",
+    },
+    "tr/ramazan/index.html": {
         "href": "/tr/book-trial/",
         "aria-label": "Ücretsiz deneme dersi alın",
         "full": "Ücretsiz Deneme",
@@ -147,7 +159,7 @@ def normalized_text(parts):
 class MobileHeaderStaticTests(unittest.TestCase):
     def test_canonical_headers_reuse_one_booking_cta_contract(self):
         pages = header_pages()
-        self.assertEqual(38, len(pages))
+        self.assertEqual(41, len(pages))
 
         for page in pages:
             relative = page.relative_to(ROOT)

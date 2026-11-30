@@ -88,7 +88,7 @@ class TrustSafeguardingPatchTests(unittest.TestCase):
         teachers = source("teachers/index.html")
         all_public = "\n".join(source(path) for path in PUBLIC_PAGES)
         self.assertNotIn("GtCRaK_mojc", all_public)
-        self.assertEqual(2, teachers.count("fOzc2cM5Twk"))
+        self.assertEqual(2, teachers.count('data-youtube-id="fOzc2cM5Twk"') + teachers.count('src="https://i.ytimg.com/vi/fOzc2cM5Twk/hqdefault.jpg"'))
         self.assertIn("Watch lesson samples from our teachers.", teachers)
         self.assertNotIn("only two teacher samples", teachers.lower())
         for retained_id in ("iUMB3pKzS_A", "iurgyXOzqFU", "OtaIpKZpbMM"):
