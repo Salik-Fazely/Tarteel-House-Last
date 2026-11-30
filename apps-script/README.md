@@ -91,7 +91,9 @@ a resolved request cannot prove that a booking was saved.
    from Google's sandbox to the top-level website. It never automatically
    navigates the sandbox to the success website.
    The form can pass a production `success_redirect` URL; the script only uses
-   an HTTPS URL on an exact allowed hostname whose path ends in `/success`.
+   an HTTPS URL on an exact allowed hostname whose path is `/success`,
+   `/fa/success`, or `/tr/success` (normalizing explicit `:443` out of the
+   `postMessage` target origin).
    The only accepted query string is a browser-generated UUID in the `booking`
    parameter. Otherwise it falls back to `SUCCESS_REDIRECT` without a
    conversion marker. Callbacks are emitted only for a valid production
@@ -256,6 +258,8 @@ address you control and read the email on a phone.
 | --- | --- |
 | New attempts for either normalized email or WhatsApp | 3 per UTC hour, 12 per UTC day |
 | All new attempts | 50 per UTC hour, 200 per UTC day |
+| Parent confirmation emails per normalized email (anti-amplification) | 1 per UTC hour, 2 per UTC day |
+| All parent confirmation emails | 20 per UTC hour, 60 per UTC day |
 | Retained contact hash buckets | 512 |
 | Encoded POST body | 65,536 bytes |
 
@@ -309,7 +313,9 @@ The worker checks no more than 200 rows, processes at most ten due/review
 candidates, and starts no new row once its 45-second work budget expires.
 Individual Google calls can still exceed that budget. A persisted cursor
 continues from the next checked row, wrapping through the queue. It shares the
-booking lock and skips overlapping runs.
+booking lock, skips overlapping runs, and releases the script lock after every
+attempted notification (and every 20 scanned rows) so live parent submissions
+are never starved behind a recovery batch.
 
 The claim also persists `delivery_in_progress` before mail. This guard is
 cleared only after the completion status has been flushed successfully. If
