@@ -83,9 +83,53 @@ const PARENT_CONFIRMATION_COPY = {
 // The founder's first WhatsApp message, pre-written in the family's language.
 // It opens as a draft in WhatsApp and can be edited before sending.
 const WHATSAPP_REPLY_COPY = {
-  english: 'Hello {parent}, this is Tarteel House. Thank you for requesting a free trial lesson for {child}. Which day and time would suit you this week?',
-  persian: 'سلام {parent} عزیز، از Tarteel House پیام می‌دهیم. از درخواست جلسه آزمایشی رایگان برای {child} سپاسگزاریم. این هفته چه روز و ساعتی برای شما مناسب است؟',
-  turkish: 'Merhaba {parent}, Tarteel House’tan yazıyoruz. {child} için ücretsiz deneme dersi talebiniz için teşekkür ederiz. Bu hafta hangi gün ve saat sizin için uygun olur?'
+  english: 'Hello {parent}, this is Tarteel House. Thank you for requesting a free 40-minute Qur\'an trial lesson for {child}. Which day and time would suit you this week?',
+  persian: 'سلام {parent} عزیز، از Tarteel House پیام می‌دهیم. از درخواست جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child} سپاسگزاریم. این هفته چه روز و ساعتی برای شما مناسب است؟',
+  turkish: 'Merhaba {parent}, Tarteel House’tan yazıyoruz. {child} için ücretsiz 40 dakikalık Kur’an deneme dersi talebiniz için teşekkür ederiz. Bu hafta hangi gün ve saat sizin için uygun olur?'
+};
+
+const WHATSAPP_REPLY_WITH_SCHEDULE_COPY = {
+  english: 'Hello {parent}, this is Tarteel House. Thank you for requesting a free 40-minute Qur\'an trial lesson for {child}. I saw you prefer {schedule} — I can suggest two open times that fit your schedule. Which day and time would work best this week?',
+  persian: 'سلام {parent} عزیز، از Tarteel House پیام می‌دهیم. از درخواست جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child} سپاسگزاریم. دیدم زمان ترجیحی شما {schedule} است؛ می‌توانم دو وقت آزاد متناسب با برنامه شما پیشنهاد بدهم. کدام روز و ساعت این هفته برای شما مناسب‌تر است؟',
+  turkish: 'Merhaba {parent}, Tarteel House’tan yazıyoruz. {child} için ücretsiz 40 dakikalık Kur’an deneme dersi talebiniz için teşekkür ederiz. Tercih ettiğiniz zamanın {schedule} olduğunu gördük; programınıza uygun iki boş saat paylaşabiliriz. Bu hafta hangi gün ve saat sizin için en uygun olur?'
+};
+
+const WHATSAPP_DAY_LABELS = {
+  english: { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' },
+  persian: { mon: 'دوشنبه', tue: 'سه‌شنبه', wed: 'چهارشنبه', thu: 'پنج‌شنبه', fri: 'جمعه', sat: 'شنبه', sun: 'یک‌شنبه' },
+  turkish: { mon: 'Pzt', tue: 'Sal', wed: 'Çar', thu: 'Per', fri: 'Cum', sat: 'Cmt', sun: 'Paz' }
+};
+
+const WHATSAPP_TIME_LABELS = {
+  english: { morning: 'mornings', afternoon: 'afternoons', evening: 'evenings' },
+  persian: { morning: 'صبح‌ها', afternoon: 'بعدازظهرها', evening: 'عصر / شب' },
+  turkish: { morning: 'sabahları', afternoon: 'öğleden sonraları', evening: 'akşamları' }
+};
+
+// Stage-aware WhatsApp follow-up templates in EN / FA / TR aligned strictly with
+// docs/commercial-facts.md (no unconfigured payment providers, no discounts, no SLAs).
+const WHATSAPP_STAGE_COPY = {
+  follow_up_contact: {
+    english: 'Hello {parent}, following up gently from Tarteel House about {child}\'s free 40-minute Qur\'an trial lesson. Would you still like us to suggest a couple of times for {schedule_or_week}?',
+    persian: 'سلام {parent} عزیز، از Tarteel House پیگیر جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child} هستیم. آیا همچنان مایل هستید چند وقت مناسب برای {schedule_or_week} پیشنهاد بدهیم؟',
+    turkish: 'Merhaba {parent}, Tarteel House’tan {child} için ücretsiz 40 dakikalık Kur’an deneme dersi hakkında nazikçe hatırlatma yapmak istedik. {schedule_or_week} birkaç uygun saat önermemizi ister misiniz?'
+  },
+  trial_reminder: {
+    english: 'Hello {parent}, looking forward to {child}\'s free 40-minute Qur\'an trial lesson{trial_on}. We will meet live on Zoom or Google Meet — please let us know if you need any help joining beforehand.',
+    persian: 'سلام {parent} عزیز، منتظر جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child}{trial_on} هستیم. کلاس به‌صورت زنده در Zoom یا Google Meet برگزار می‌شود؛ اگر پیش از جلسه برای اتصال به کمک نیاز داشتید حتماً به ما اطلاع دهید.',
+    turkish: 'Merhaba {parent}, {child} için ücretsiz 40 dakikalık Kur’an deneme dersini{trial_on} heyecanla bekliyoruz. Dersimiz Zoom veya Google Meet üzerinden canlı yapılacaktır; öncesinde bağlantı konusunda desteğe ihtiyacınız olursa bize yazabilirsiniz.'
+  },
+  post_trial_offer: {
+    english: 'Hello {parent}, thank you for joining {child}\'s free trial lesson with Tarteel House. How did {child} find the session? If you would like to continue 40-minute one-to-one lessons with the same dedicated teacher, our packages are Starter (6 lessons, €120), Steady (12 lessons, €220, up to 4 make-up lessons — most popular), or Committed (25 lessons, €400, up to 4 make-up lessons). Each package is valid for one year with no monthly subscription. Let me know which package fits best and I will share payment details and confirm {child}\'s weekly slot.',
+    persian: 'سلام {parent} عزیز، از حضور شما و {child} در جلسه آزمایشی رایگان Tarteel House سپاسگزاریم. جلسه برای {child} چطور بود؟ اگر مایل به ادامه کلاس‌های یک‌به‌یک ۴۰ دقیقه‌ای با همان معلم ثابت هستید، بسته‌های ما عبارت‌اند از: Starter (۶ جلسه، ۱۲۰ یورو)، Steady (۱۲ جلسه، ۲۲۰ یورو، تا ۴ جلسه جبرانی — محبوب‌ترین انتخاب) و Committed (۲۵ جلسه، ۴۰۰ یورو، تا ۴ جلسه جبرانی). هر بسته یک سال اعتبار دارد و اشتراک ماهانه ندارد. هر بسته‌ای برایتان مناسب‌تر است بفرمایید تا اطلاعات پرداخت را ارسال کنیم و زمان هفتگی {child} را قطعی کنیم.',
+    turkish: 'Merhaba {parent}, {child} ile Tarteel House ücretsiz deneme dersimize katıldığınız için teşekkür ederiz. {child} dersi nasıl buldu? Aynı öğretmenle 40 dakikalık birebir derslere devam etmek isterseniz paketlerimiz: Starter (6 ders, 120 €), Steady (12 ders, 220 €, 4 telafi dersine kadar — en çok tercih edilen) ve Committed (25 ders, 400 €, 4 telafi dersine kadar). Her paket bir yıl geçerlidir ve aylık abonelik yoktur. Sizin için uygun paketi paylaşmanız halinde ödeme bilgilerini gönderip {child} için haftalık ders saatini netleştirebiliriz.'
+  }
+};
+
+const WHATSAPP_FALLBACK_WEEK = {
+  english: 'this week',
+  persian: 'این هفته',
+  turkish: 'bu hafta için'
 };
 
 // Called only while the shared booking script lock is held. Rereads the saved
@@ -242,19 +286,97 @@ function whatsappLinkDigits_(value) {
   return /^[1-9][0-9]{6,14}$/.test(digits) ? digits : '';
 }
 
-// A wa.me link that opens the family's chat with a first message drafted in
-// their lesson language. Used only inside the founder's notification email.
-function whatsappReplyLink_(saved) {
+function whatsappLanguageKey_(sessionLanguage) {
+  const key = String(sessionLanguage == null ? '' : sessionLanguage).trim().toLowerCase();
+  if (key === 'persian' || key === 'farsi' || key === 'dari') return 'persian';
+  if (key === 'turkish') return 'turkish';
+  return 'english';
+}
+
+function formatPreferredSchedule_(daysRaw, timeRaw, langKey) {
+  const dayMap = WHATSAPP_DAY_LABELS[langKey] || WHATSAPP_DAY_LABELS.english;
+  const timeMap = WHATSAPP_TIME_LABELS[langKey] || WHATSAPP_TIME_LABELS.english;
+  const separator = langKey === 'persian' ? '، ' : ', ';
+  const days = String(daysRaw == null ? '' : daysRaw)
+    .split(',')
+    .map(function (item) { return item.trim().toLowerCase(); })
+    .filter(function (item) { return Object.prototype.hasOwnProperty.call(dayMap, item); })
+    .map(function (item) { return dayMap[item]; });
+  const timeKey = String(timeRaw == null ? '' : timeRaw).trim().toLowerCase();
+  const timeLabel = Object.prototype.hasOwnProperty.call(timeMap, timeKey) ? timeMap[timeKey] : '';
+  if (days.length && timeLabel) return days.join(separator) + ' (' + timeLabel + ')';
+  if (days.length) return days.join(separator);
+  return timeLabel;
+}
+
+function formatWhatsappTrialDate_(value, langKey) {
+  let iso = '';
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    iso = formatMadridDate_(value.getTime());
+  } else {
+    const raw = String(value == null ? '' : value).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) iso = raw;
+  }
+  if (!iso) return '';
+  if (langKey === 'persian') return ' در تاریخ ' + iso;
+  if (langKey === 'turkish') return ' (' + iso + ')';
+  return ' on ' + iso;
+}
+
+function cleanWhatsappPlaceholder_(value) {
+  return String(value == null ? '' : value)
+    .replace(/^'(?=[=+\-@'])/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stageKeyForCrmStatus_(status) {
+  const normalized = typeof normalizeCrmStatus_ === 'function'
+    ? normalizeCrmStatus_(status)
+    : String(status == null ? '' : status).trim();
+  if (normalized === 'New Lead') return 'first_contact';
+  if (normalized === 'Contacted') return 'follow_up_contact';
+  if (normalized === 'Trial Scheduled') return 'trial_reminder';
+  if (normalized === 'Trial Completed' || normalized === 'Follow-up Required') return 'post_trial_offer';
+  return '';
+}
+
+function whatsappStageDraft_(stageKey, saved) {
+  if (!saved) return '';
+  const langKey = whatsappLanguageKey_(saved.session_language);
+  const parent = cleanWhatsappPlaceholder_(saved.parent_name);
+  const child = cleanWhatsappPlaceholder_(saved.child_name);
+  const schedule = formatPreferredSchedule_(saved.preferred_days, saved.preferred_time, langKey);
+  let template = '';
+  if (stageKey === 'first_contact') {
+    template = schedule ? WHATSAPP_REPLY_WITH_SCHEDULE_COPY[langKey] : WHATSAPP_REPLY_COPY[langKey];
+  } else if (Object.prototype.hasOwnProperty.call(WHATSAPP_STAGE_COPY, stageKey)) {
+    template = WHATSAPP_STAGE_COPY[stageKey][langKey] || WHATSAPP_STAGE_COPY[stageKey].english;
+  } else {
+    return '';
+  }
+  const scheduleOrWeek = schedule
+    ? (langKey === 'turkish' ? schedule + ' için' : schedule)
+    : WHATSAPP_FALLBACK_WEEK[langKey];
+  const trialOn = formatWhatsappTrialDate_(saved.trial_date, langKey);
+  return template
+    .split('{parent}').join(parent)
+    .split('{child}').join(child)
+    .split('{schedule}').join(schedule)
+    .split('{schedule_or_week}').join(scheduleOrWeek)
+    .split('{trial_on}').join(trialOn);
+}
+
+function whatsappStageLink_(stageKey, saved) {
   const digits = whatsappLinkDigits_(saved && saved.whatsapp);
   if (!digits) return '';
-  const key = String(saved.session_language == null ? '' : saved.session_language).trim().toLowerCase();
-  const template = Object.prototype.hasOwnProperty.call(WHATSAPP_REPLY_COPY, key) ?
-    WHATSAPP_REPLY_COPY[key] : WHATSAPP_REPLY_COPY.english;
-  const clean = function (value) {
-    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
-  };
-  const message = template
-    .split('{parent}').join(clean(saved.parent_name))
-    .split('{child}').join(clean(saved.child_name));
+  const message = whatsappStageDraft_(stageKey, saved);
+  if (!message) return '';
   return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(message);
+}
+
+// A wa.me link that opens the family's chat with a first message drafted in
+// their lesson language. Used inside the founder's notification email.
+function whatsappReplyLink_(saved) {
+  return whatsappStageLink_('first_contact', saved);
 }

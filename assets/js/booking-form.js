@@ -92,6 +92,31 @@
     Australia: '+61 400 000 000',
   };
 
+  const COUNTRY_DIAL_CODES = {
+    Germany: '+49',
+    France: '+33',
+    Netherlands: '+31',
+    Belgium: '+32',
+    Sweden: '+46',
+    Norway: '+47',
+    Denmark: '+45',
+    Switzerland: '+41',
+    Austria: '+43',
+    'United Kingdom': '+44',
+    Ireland: '+353',
+    Spain: '+34',
+    Italy: '+39',
+    Canada: '+1',
+    'United States': '+1',
+    Australia: '+61',
+  };
+
+  // Countries where domestic numbers start with a trunk 0 that is dropped internationally.
+  // Italy (+39) is deliberately excluded because its leading 0 is part of the subscriber number.
+  const TRUNK_ZERO_DIAL_CODES = new Set([
+    '+49', '+33', '+31', '+32', '+46', '+41', '+43', '+44', '+353', '+61', '+90',
+  ]);
+
   const COPY = {
     en: {
       successPath: '/success/',
@@ -103,6 +128,7 @@
       genericError: 'Your request could not be completed. Please try again.',
       chooseDayError: 'Please choose at least one preferred day.',
       whatsappError: 'Enter a WhatsApp number with its country code, for example +34 600 000 000.',
+      addCountryCode: code => `Use ${code} prefix`,
     },
     fa: {
       successPath: '/fa/success/',
@@ -114,6 +140,7 @@
       genericError: 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید یا در واتس‌اپ به ما پیام دهید.',
       chooseDayError: 'لطفاً دست‌کم یک روز مناسب انتخاب کنید.',
       whatsappError: 'شماره واتس‌اپ را با کد کشور وارد کنید، مثلاً +49 170 000 0000.',
+      addCountryCode: code => `افزودن کد ${code}`,
       errors: {
         retryConflict: 'درخواست اولیه شما پیش‌تر ثبت شده است و این تغییرات جدید ذخیره نشد. برای اصلاح جزئیات، لطفاً در واتس‌اپ به ما پیام دهید.',
         legacyRetry: 'درخواست اولیه شما پیش‌تر ثبت شده است، اما نتوانستیم این جزئیات را تطبیق دهیم. پیش از ارسال مجدد، لطفاً در واتس‌اپ به ما پیام دهید.',
@@ -139,6 +166,7 @@
       genericError: 'Başvurunuz tamamlanamadı. Lütfen tekrar deneyiniz veya WhatsApp’tan bize yazınız.',
       chooseDayError: 'Lütfen en az bir uygun gün seçiniz.',
       whatsappError: 'Lütfen ülke koduyla bir WhatsApp numarası giriniz, örneğin +49 170 000 0000.',
+      addCountryCode: code => `${code} ülke kodunu ekle`,
       errors: {
         retryConflict: 'İlk başvurunuz zaten alındı; bu yeni değişiklikler kaydedilmedi. Bilgilerinizi güncellemek için lütfen WhatsApp’tan bize yazınız.',
         legacyRetry: 'İlk başvurunuz zaten alındı ancak bu bilgiler doğrulanamadı. Yeniden göndermeden önce lütfen WhatsApp’tan bize yazınız.',
@@ -227,8 +255,14 @@
       if (!raw && typeof doc.referrer === 'string' && doc.referrer) {
         const ref = new URL(doc.referrer);
         if (ref.origin === win.location.origin) {
-          if (ref.pathname === '/fa/' || ref.pathname === '/fa') canonical = 'persian';
-          else if (ref.pathname === '/tr/' || ref.pathname === '/tr') canonical = 'turkish';
+          const path = ref.pathname.replace(/\/+$/, '');
+          if (path === '/fa' || path === '/fa/amoozesh-rokhani-quran-koodakan' ||
+              path === '/fa/ramadan' || path === '/quran-classes-in-farsi-and-dari') {
+            canonical = 'persian';
+          } else if (path === '/tr' || path === '/tr/cocuklar-icin-online-elifba' ||
+              path === '/tr/ramazan' || path === '/quran-classes-in-turkish') {
+            canonical = 'turkish';
+          }
         }
       }
       if (!canonical) return;
@@ -277,6 +311,17 @@
       .replace(/[.\u2010-\u2014\u2212]/g, '-');
   }
 
+  function applyDialCode(rawValue, dialCode) {
+    const sanitized = sanitizeWhatsappValue(rawValue).trim();
+    if (!dialCode) return sanitized;
+    if (!sanitized) return `${dialCode} `;
+    if (/^(?:\+|00)/.test(sanitized)) return sanitized;
+    const stripped = TRUNK_ZERO_DIAL_CODES.has(dialCode) && /^0[1-9]/.test(sanitized)
+      ? sanitized.slice(1)
+      : sanitized;
+    return `${dialCode} ${stripped}`;
+  }
+
   function init(win, doc) {
     if (!win || !doc) return;
 
@@ -303,6 +348,9 @@
     const preferredDayInputs = Array.from(trialForm.querySelectorAll('input[name="preferred_days"]'));
     const countrySelect = doc.getElementById('country');
     const whatsappInput = doc.getElementById('whatsapp');
+    const whatsappCodeHelper = doc.getElementById('whatsapp-code-helper');
+    const whatsappErrorEl = doc.getElementById('whatsapp-error');
+    const preferredDaysErrorEl = doc.getElementById('preferred-days-error');
     const defaultWhatsappPlaceholder = whatsappInput ? (whatsappInput.placeholder || '') : '';
     const pendingFieldGroups = Array.from(trialForm.querySelectorAll('.form-group-section, .form-consent'));
     const initialInertStates = pendingFieldGroups.map(group => Boolean(group.inert));
@@ -314,11 +362,18 @@
     let submissionStarted = false;
     let responsePending = false;
     let responseTimer;
+    let whatsappErrorVisible = false;
 
     function setFormStatus(message) {
       if (!formStatus) return;
       formStatus.textContent = message || '';
       formStatus.hidden = !message;
+    }
+
+    function setInlineError(element, message) {
+      if (!element) return;
+      element.textContent = message || '';
+      element.hidden = !message;
     }
 
     function setFieldsPending(pending) {
@@ -358,16 +413,36 @@
       return true;
     }
 
-    function syncPreferredDaysValidity() {
+    function syncPreferredDaysValidity(showInline = false) {
       if (!preferredDayInputs.length) return;
       const hasSelectedDay = preferredDayInputs.some(control => control.checked);
       preferredDayInputs[0].setCustomValidity(hasSelectedDay ? '' : copy.chooseDayError);
+      if (hasSelectedDay) {
+        setInlineError(preferredDaysErrorEl, '');
+      } else if (showInline) {
+        setInlineError(preferredDaysErrorEl, copy.chooseDayError);
+      }
+    }
+
+    function syncWhatsappCodeHelper() {
+      if (!whatsappCodeHelper || !countrySelect || !whatsappInput) return;
+      const dialCode = COUNTRY_DIAL_CODES[countrySelect.value] || '';
+      const trimmed = sanitizeWhatsappValue(whatsappInput.value).trim();
+      const shouldShow = Boolean(dialCode) && !/^(?:\+|00)/.test(trimmed);
+      whatsappCodeHelper.hidden = !shouldShow;
+      if (shouldShow) {
+        whatsappCodeHelper.textContent = copy.addCountryCode(dialCode);
+        if (whatsappCodeHelper.dataset) {
+          whatsappCodeHelper.dataset.dialCode = dialCode;
+        }
+      }
     }
 
     function syncWhatsappPlaceholder() {
       if (!whatsappInput || !countrySelect) return;
       whatsappInput.placeholder =
         COUNTRY_PHONE_PLACEHOLDERS[countrySelect.value] || defaultWhatsappPlaceholder;
+      syncWhatsappCodeHelper();
     }
 
     function normalizeWhatsappInput() {
@@ -378,14 +453,25 @@
       }
     }
 
-    function syncWhatsappValidity() {
+    function syncWhatsappValidity(showInline = false) {
       if (!whatsappInput) return;
       const raw = sanitizeWhatsappValue(whatsappInput.value);
       const value = raw.trim();
       const normalized = value.replace(/[ ()-]/g, '').replace(/^00/, '+');
       const valid = raw.length <= 40 && !/[\u0000-\u001f\u007f]/.test(raw) &&
         /^(?:\+|00)[0-9 ()-]+$/.test(value) && /^\+[1-9][0-9]{6,14}$/.test(normalized);
-      whatsappInput.setCustomValidity(raw === '' || valid ? '' : copy.whatsappError);
+      const message = raw === '' || valid ? '' : copy.whatsappError;
+      whatsappInput.setCustomValidity(message);
+      if (showInline && message) {
+        whatsappErrorVisible = true;
+      }
+      if (!message) {
+        whatsappErrorVisible = false;
+        setInlineError(whatsappErrorEl, '');
+      } else if (whatsappErrorVisible) {
+        setInlineError(whatsappErrorEl, message);
+      }
+      syncWhatsappCodeHelper();
     }
 
     win.addEventListener('message', event => {
@@ -422,34 +508,55 @@
     });
 
     preferredDayInputs.forEach(control => {
-      control.addEventListener('change', syncPreferredDaysValidity);
+      control.addEventListener('change', () => syncPreferredDaysValidity(false));
     });
-    syncPreferredDaysValidity();
+    if (preferredDayInputs.length) {
+      preferredDayInputs[0].addEventListener('invalid', () => syncPreferredDaysValidity(true));
+    }
+    syncPreferredDaysValidity(false);
 
     if (countrySelect) {
       countrySelect.addEventListener('change', syncWhatsappPlaceholder);
       syncWhatsappPlaceholder();
     }
 
+    if (whatsappCodeHelper && whatsappInput && countrySelect) {
+      whatsappCodeHelper.addEventListener('click', () => {
+        const dialCode = COUNTRY_DIAL_CODES[countrySelect.value] || '';
+        if (!dialCode) return;
+        whatsappInput.value = applyDialCode(whatsappInput.value, dialCode);
+        syncWhatsappValidity(false);
+        if (typeof whatsappInput.focus === 'function') whatsappInput.focus();
+        if (typeof whatsappInput.setSelectionRange === 'function') {
+          const end = whatsappInput.value.length;
+          whatsappInput.setSelectionRange(end, end);
+        }
+      });
+    }
+
     if (whatsappInput) {
-      whatsappInput.addEventListener('input', syncWhatsappValidity);
+      whatsappInput.addEventListener('input', () => syncWhatsappValidity(false));
       whatsappInput.addEventListener('blur', () => {
         normalizeWhatsappInput();
-        syncWhatsappValidity();
+        syncWhatsappValidity(false);
       });
       whatsappInput.addEventListener('change', () => {
         normalizeWhatsappInput();
-        syncWhatsappValidity();
+        syncWhatsappValidity(false);
       });
-      syncWhatsappValidity();
+      whatsappInput.addEventListener('invalid', () => {
+        normalizeWhatsappInput();
+        syncWhatsappValidity(true);
+      });
+      syncWhatsappValidity(false);
     }
 
     trialForm.addEventListener('submit', event => {
       setFormStatus('');
       if (formHelp) formHelp.hidden = true;
       normalizeWhatsappInput();
-      syncPreferredDaysValidity();
-      syncWhatsappValidity();
+      syncPreferredDaysValidity(true);
+      syncWhatsappValidity(true);
 
       if (typeof trialForm.checkValidity === 'function' && !trialForm.checkValidity()) {
         event.preventDefault();
@@ -487,7 +594,9 @@
 
   return {
     COPY,
+    COUNTRY_DIAL_CODES,
     COUNTRY_PHONE_PLACEHOLDERS,
+    applyDialCode,
     init,
     isAllowedResponseOrigin,
     localizeServerError,

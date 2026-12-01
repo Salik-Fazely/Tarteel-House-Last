@@ -273,3 +273,33 @@ test('a 2000-character multiline note saves after native CRLF serialization', as
   await expect(page).toHaveURL(/\/success\/(?:[?#].*)?$/);
   await expectDelta(page, before, { requests: 1, rows: 1, mails: 1 });
 });
+
+test('country dial-code helper converts a local number on click and lands on the WhatsApp-first success page', async ({ page }) => {
+  await page.goto('/book-trial/?country=Germany&qa_reset=1&qa_mode=success&qa_pixel=stub');
+  await page.getByRole('button', { name: 'Reject measurement', exact: true }).click();
+  await expect(page.locator('#country')).toHaveValue('Germany');
+
+  const helper = page.locator('#whatsapp-code-helper');
+  await expect(helper).toBeVisible();
+  await expect(helper).toHaveText('Use +49 prefix');
+
+  await fillBooking(page, '0170 123 4567');
+  await page.locator('#country').selectOption('Germany');
+  const before = await stats(page);
+  await submitButton(page).click();
+  await expect(page.locator('#whatsapp-error')).toBeVisible();
+  await expectDelta(page, before, { requests: 0, rows: 0, mails: 0 });
+
+  await helper.click();
+  await expect(page.locator('#whatsapp')).toHaveValue('+49 170 123 4567');
+  await expect(page.locator('#whatsapp-error')).toBeHidden();
+  await expect(helper).toBeHidden();
+
+  const sent = await submitBooking(page);
+  expect(sent.get('whatsapp')).toBe('+49 170 123 4567');
+  await expect(page).toHaveURL(/\/success\/(?:[?#].*)?$/);
+  await expectDelta(page, before, { requests: 1, rows: 1, mails: 1 });
+  const primaryWa = page.locator('.success__actions a.btn--primary');
+  await expect(primaryWa).toBeVisible();
+  await expect(primaryWa).toHaveAttribute('href', /^https:\/\/wa\.me\/34614494311\?text=/);
+});

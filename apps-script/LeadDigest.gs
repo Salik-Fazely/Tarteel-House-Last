@@ -91,6 +91,7 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
   const countryCounts = {};
   const sourceCounts = {};
   const packageCounts = {};
+  const lostReasonCounts = {};
 
   let genuineCount = 0;
   let testOrInternalCount = 0;
@@ -121,6 +122,7 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
     const ageBand = childAgeBand_(record.child_age);
     const source = String(record.lead_source_override || record.heard_about || '').trim() || 'Not recorded';
     const pkg = String(record.package_selected || '').trim();
+    const rawLostReason = String(record.lost_reason || '').trim();
     const createdAt = parseIsoOrDate_(record.timestamp);
     const followUpDate = parseIsoOrDate_(record.follow_up_date);
     const trialDate = parseIsoOrDate_(record.trial_date);
@@ -131,6 +133,11 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
     incrementCount_(countryCounts, country);
     incrementCount_(sourceCounts, source);
     if (pkg) incrementCount_(packageCounts, pkg);
+    if (status === 'Lost' && rawLostReason) {
+      // Allow only predefined dropdown labels in the zero-PII digest.
+      const safeReason = CRM_LOST_REASONS.indexOf(rawLostReason) !== -1 ? rawLostReason : 'Other';
+      incrementCount_(lostReasonCounts, safeReason);
+    }
 
     const pointer = {
       row: rowNumber,
@@ -142,7 +149,8 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
       rawStatusBlank: !rawStatus,
       assignedTeacher: String(record.assigned_teacher || '').trim() || 'Unassigned',
       trialDate: trialDate ? formatMadridDate_(trialDate.getTime()) : '',
-      followUpDate: followUpDate ? formatMadridDate_(followUpDate.getTime()) : ''
+      followUpDate: followUpDate ? formatMadridDate_(followUpDate.getTime()) : '',
+      trialPassed: false
     };
 
     if (createdAt && createdAt.getTime() >= cutoff24h) {
@@ -154,10 +162,19 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
       if (ageHours !== null && ageHours >= DAILY_DIGEST_POLICY.overdueContactHours) {
         overdueContact.push(pointer);
       }
+    } else if (status === 'Contacted') {
+      if (pointer.followUpDate && pointer.followUpDate <= todayStr) {
+        awaitingFollowUp.push(pointer);
+      }
     } else if (status === 'Trial Scheduled') {
-      scheduledTrials.push(pointer);
+      if (pointer.trialDate && pointer.trialDate < todayStr) {
+        pointer.trialPassed = true;
+        awaitingFollowUp.push(pointer);
+      } else {
+        scheduledTrials.push(pointer);
+      }
     } else if (status === 'Trial Completed' || status === 'Follow-up Required') {
-      const due = !followUpDate || formatMadridDate_(followUpDate.getTime()) <= todayStr;
+      const due = !pointer.followUpDate || pointer.followUpDate <= todayStr;
       if (due) awaitingFollowUp.push(pointer);
     } else if (status === 'Enrolled') {
       if (enrolledDate && enrolledDate.getTime() >= cutoff7d) enrolledLast7d.push(pointer);
@@ -203,7 +220,8 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
     '4. COMPLETED TRIALS / FOLLOW-UPS DUE: ' + awaitingFollowUp.length,
     awaitingFollowUp.length
       ? awaitingFollowUp.map(function (p) {
-          return '   - Row ' + p.row + ' | ' + p.status + ' | Follow-up: ' + (p.followUpDate || 'unset') + ' | Teacher: ' + p.assignedTeacher;
+          const prefix = p.trialPassed ? '[TRIAL PASSED ' + p.trialDate + '] ' : '';
+          return '   - ' + prefix + 'Row ' + p.row + ' | ' + p.status + ' | Follow-up: ' + (p.followUpDate || 'unset') + ' | Teacher: ' + p.assignedTeacher;
         }).join('\n')
       : '   - No completed trials or follow-ups currently overdue.',
     '',
@@ -222,7 +240,10 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
     '   - Closed win rate (Enrolled / Enrolled+Lost): ' + formatPercent_(stageCounts['Enrolled'] || 0, closedOutcomes),
     '   - Languages: ' + formatCountSummary_(languageCounts),
     '   - Countries: ' + formatCountSummary_(countryCounts),
-    '   - Acquisition sources: ' + formatCountSummary_(sourceCounts)
+    '   - Acquisition sources: ' + formatCountSummary_(sourceCounts),
+    Object.keys(lostReasonCounts).length
+      ? '   - Lost reasons recorded: ' + formatCountSummary_(lostReasonCounts)
+      : ''
   ].filter(function (line) { return line !== ''; });
 
   return {
@@ -244,6 +265,7 @@ function buildDailyBusinessDigest_(bookingHeaders, bookingRows, capacityRows, no
       languageCounts: languageCounts,
       countryCounts: countryCounts,
       sourceCounts: sourceCounts,
+      lostReasonCounts: lostReasonCounts,
       capacity: capacity
     }
   };

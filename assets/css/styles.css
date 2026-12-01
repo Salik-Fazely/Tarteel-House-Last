@@ -2397,9 +2397,14 @@ a.lang-switch__option:focus-visible {
 }
 
 @media (max-width: 640px) {
+  .trial-hero {
+    padding-block: 2.25rem 1.75rem;
+  }
+
   .trial-expect {
     grid-template-columns: 1fr;
     gap: var(--space-2);
+    margin-bottom: var(--space-5);
   }
 
   .trial-expect__item {
@@ -2438,6 +2443,12 @@ a.lang-switch__option:focus-visible {
 .trial-form-section {
   background-color: var(--paper);
   padding-block: var(--section-y);
+}
+
+@media (max-width: 640px) {
+  .trial-form-section {
+    padding-block: 2rem 3.5rem;
+  }
 }
 
 .trial-form-wrapper {
@@ -2509,6 +2520,53 @@ a.lang-switch__option:focus-visible {
   color: var(--muted);
   margin-top: -0.2rem;
   margin-bottom: 0.5rem;
+}
+
+.form-input + .form-hint {
+  margin-top: 0.45rem;
+  margin-bottom: 0;
+}
+
+/* Optional one-tap prefix helper (e.g. country dial code for WhatsApp) */
+.form-inline-action {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  min-height: 36px;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--forest);
+  background-color: var(--forest-soft);
+  border: 1px solid rgba(31, 58, 46, 0.28);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease),
+              border-color var(--duration) var(--ease);
+}
+
+.form-inline-action:hover {
+  background-color: rgba(31, 58, 46, 0.14);
+  border-color: var(--forest);
+}
+
+.form-inline-action[hidden] {
+  display: none;
+}
+
+/* Inline field-level validation note */
+.form-field-error {
+  display: block;
+  margin-top: 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: var(--leading-normal);
+  color: #8c2d19;
+}
+
+.form-field-error[hidden] {
+  display: none;
 }
 
 /* All text inputs, selects, textareas */
@@ -2841,17 +2899,20 @@ a.lang-switch__option:focus-visible {
   font-size: 0.875rem;
   font-style: italic;
   color: var(--muted);
-  max-width: 420px;
-  margin-inline: auto;
+  max-width: 460px;
+  margin: var(--space-8) auto 0;
   line-height: var(--leading-relaxed);
 }
 
 .success__links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  margin-top: var(--space-10);
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-6);
+  font-size: var(--text-sm);
+  text-align: center;
 }
 
 .success__links-sep {

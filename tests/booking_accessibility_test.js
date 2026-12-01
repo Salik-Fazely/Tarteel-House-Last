@@ -32,6 +32,7 @@ function bookingFixture({
   lang = 'en',
   pagePath = '/book-trial/',
   redirectValue = '/success/',
+  whatsappValue = '+34600000000',
 } = {}) {
   const formEvents = listenerTarget();
   const selectedDays = [
@@ -50,13 +51,24 @@ function bookingFixture({
   ];
   const submitButton = { disabled: false, textContent: 'Request my free trial' };
   const fieldGroups = [{ inert: false }, { inert: false }];
+  let whatsappFocused = false;
   const whatsapp = {
     ...listenerTarget(),
-    value: '+34600000000',
+    value: whatsappValue,
     placeholder: '+34 600 000 000',
     validationMessage: '',
     setCustomValidity(message) { this.validationMessage = message; },
+    focus() { whatsappFocused = true; },
   };
+  const whatsappCodeHelperDataset = {};
+  const whatsappCodeHelper = {
+    ...listenerTarget(),
+    hidden: true,
+    textContent: '',
+    get dataset() { return whatsappCodeHelperDataset; },
+  };
+  const whatsappError = { hidden: true, textContent: '' };
+  const preferredDaysError = { hidden: true, textContent: '' };
   const country = {
     ...listenerTarget(),
     value: '',
@@ -66,6 +78,7 @@ function bookingFixture({
       { value: 'United States' },
       { value: 'United Kingdom' },
       { value: 'Ireland' },
+      { value: 'Italy' },
       { value: 'Spain' },
       { value: 'Other' },
     ],
@@ -96,7 +109,7 @@ function bookingFixture({
   const form = {
     ...formEvents,
     action: 'https://script.google.com/macros/s/example/exec',
-    checkValidity() { return valid && !whatsapp.validationMessage; },
+    checkValidity() { return valid && !whatsapp.validationMessage && !selectedDays[0].validationMessage; },
     reportValidity() { reportValidityCalls += 1; },
     querySelector(selector) {
       assert.equal(selector, 'button[type="submit"]');
@@ -129,6 +142,9 @@ function bookingFixture({
         'trial-booking-response': enhanced ? responseFrame : null,
         'country': country,
         'whatsapp': whatsapp,
+        'whatsapp-code-helper': whatsappCodeHelper,
+        'whatsapp-error': whatsappError,
+        'preferred-days-error': preferredDaysError,
         ...languageRadios,
         ...fields,
       }[id] || null;
@@ -193,12 +209,16 @@ function bookingFixture({
     get fetchCalls() { return fetchCalls; },
     get formDataCalls() { return formDataCalls; },
     get reportValidityCalls() { return reportValidityCalls; },
+    get whatsappFocused() { return whatsappFocused; },
     location,
     selectedDays,
     country,
     status,
     submitButton,
     whatsapp,
+    whatsappCodeHelper,
+    whatsappError,
+    preferredDaysError,
   };
 }
 
@@ -519,4 +539,76 @@ test('WhatsApp input normalizes Persian digits, bidi marks, fullwidth plus, dots
   blurView.whatsapp.dispatch('blur');
   assert.equal(blurView.whatsapp.value, '+1-555-234-5678');
   assert.equal(blurView.whatsapp.validationMessage, '');
+});
+
+test('WhatsApp country-code helper appears for selected countries, strips trunk zeros on click, and never auto-mutates on submit', () => {
+  assert.equal(bookingFormModule.applyDialCode('', '+49'), '+49 ');
+  assert.equal(bookingFormModule.applyDialCode('0170 123 4567', '+49'), '+49 170 123 4567');
+  assert.equal(bookingFormModule.applyDialCode('۰۱۷۰ ۱۲۳ ۴۵۶۷', '+49'), '+49 170 123 4567');
+  assert.equal(bookingFormModule.applyDialCode('06 1234 5678', '+39'), '+39 06 1234 5678');
+  assert.equal(bookingFormModule.applyDialCode('+49 170 123 4567', '+49'), '+49 170 123 4567');
+
+  const view = bookingFixture({ search: '?country=Germany', whatsappValue: '' });
+  assert.equal(view.whatsappCodeHelper.hidden, false);
+  assert.equal(view.whatsappCodeHelper.textContent, 'Use +49 prefix');
+
+  // Typing a local number without + keeps the helper visible and fails submit cleanly (no silent mutation).
+  view.whatsapp.value = '0170 123 4567';
+  view.whatsapp.dispatch('input');
+  assert.equal(view.whatsappCodeHelper.hidden, false);
+  const blocked = view.dispatchSubmit();
+  assert.equal(blocked.prevented, true);
+  assert.equal(view.whatsapp.value, '0170 123 4567');
+  assert.equal(view.whatsappError.hidden, false);
+  assert.match(view.whatsappError.textContent, /country code/i);
+
+  // Clicking the explicit helper prepends +49, drops the domestic trunk 0, clears the inline error, and hides the helper.
+  view.whatsappCodeHelper.dispatch('click');
+  assert.equal(view.whatsapp.value, '+49 170 123 4567');
+  assert.equal(view.whatsapp.validationMessage, '');
+  assert.equal(view.whatsappError.hidden, true);
+  assert.equal(view.whatsappCodeHelper.hidden, true);
+  assert.equal(view.whatsappFocused, true);
+
+  // Localized helper labels in Persian and Turkish.
+  const faView = bookingFixture({ lang: 'fa', pagePath: '/fa/book-trial/', search: '?country=Germany', whatsappValue: '' });
+  assert.equal(faView.whatsappCodeHelper.textContent, 'افزودن کد +49');
+  const trView = bookingFixture({ lang: 'tr', pagePath: '/tr/book-trial/', search: '?country=Germany', whatsappValue: '' });
+  assert.equal(trView.whatsappCodeHelper.textContent, '+49 ülke kodunu ekle');
+});
+
+test('inline preferred-days error displays on invalid submit and clears once a day is selected', () => {
+  const view = bookingFixture({ valid: true });
+  view.selectedDays.forEach(day => { day.checked = false; });
+  const blocked = view.dispatchSubmit();
+  assert.equal(blocked.prevented, true);
+  assert.equal(view.preferredDaysError.hidden, false);
+  assert.match(view.preferredDaysError.textContent, /preferred day/i);
+  assert.equal(view.status.hidden, true);
+
+  view.selectedDays[0].checked = true;
+  view.selectedDays[0].dispatch('change');
+  assert.equal(view.preferredDaysError.hidden, true);
+});
+
+test('same-origin Persian and Turkish language overview and subpage referrers pre-select matching lesson language', () => {
+  const fromPersianOverview = bookingFixture({
+    referrer: 'https://www.tarteelhouse.com/quran-classes-in-farsi-and-dari/',
+  });
+  assert.equal(fromPersianOverview.languageRadios['session-language-persian'].checked, true);
+
+  const fromTurkishOverview = bookingFixture({
+    referrer: 'https://www.tarteelhouse.com/quran-classes-in-turkish/',
+  });
+  assert.equal(fromTurkishOverview.languageRadios['session-language-turkish'].checked, true);
+
+  const fromFaRamadan = bookingFixture({
+    referrer: 'https://www.tarteelhouse.com/fa/ramadan/',
+  });
+  assert.equal(fromFaRamadan.languageRadios['session-language-persian'].checked, true);
+
+  const fromTrRamazan = bookingFixture({
+    referrer: 'https://www.tarteelhouse.com/tr/ramazan/',
+  });
+  assert.equal(fromTrRamazan.languageRadios['session-language-turkish'].checked, true);
 });

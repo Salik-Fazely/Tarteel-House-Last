@@ -142,6 +142,42 @@ class AiDiscoveryRegressionTests(unittest.TestCase):
         self.assertIn('href="/tr/book-trial/"', tr_overview)
         self.assertNotIn("The booking form is in English and takes a few minutes.", tr_overview)
 
+    def test_06_conversion_funnel_whatsapp_and_booking_ergonomics(self):
+        # All three success pages promote WhatsApp as the primary CTA and stay truthful.
+        for relative, home_href in (
+            ("success/index.html", "/"),
+            ("fa/success/index.html", "/fa/"),
+            ("tr/success/index.html", "/tr/"),
+        ):
+            html = read(relative)
+            with self.subTest(success_page=relative):
+                self.assertRegex(
+                    html,
+                    r'<a href="https://wa\.me/34614494311\?text=[^"]+" class="btn btn--primary" target="_blank" rel="noopener noreferrer">',
+                )
+                self.assertIn(f'<a href="{home_href}" class="btn btn--ghost">', html)
+                self.assertIn("/blog/free-online-quran-trial-lesson-parent-checklist/", html)
+
+        # All three booking forms include mobile email ergonomics, dial-code assist, and inline validation slots.
+        for relative in ("book-trial/index.html", "fa/book-trial/index.html", "tr/book-trial/index.html"):
+            html = read(relative)
+            with self.subTest(booking_page=relative):
+                self.assertIn('autocapitalize="none" spellcheck="false"', html)
+                self.assertIn('id="whatsapp-code-helper"', html)
+                self.assertIn('id="whatsapp-error"', html)
+                self.assertIn('id="preferred-days-error"', html)
+
+        # Prefilled WhatsApp links across public HTML pages stay natural (no robotic "(from the ... page)" tags).
+        for path in sorted(ROOT.rglob("*.html")):
+            if "node_modules" in path.parts or "partials" in path.parts:
+                continue
+            html = path.read_text(encoding="utf-8")
+            self.assertNotRegex(
+                html,
+                r"wa\.me/34614494311\?text=[^\"']*from%20the%20",
+                f"Robotic page-suffix tag found in {path.relative_to(ROOT)}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -93,22 +93,22 @@ PAGE_CONFIGS = (
     PageConfig(
         "404.html",
         None,
-        whatsapp_message="Hello, I need help finding a page on Tarteel House (from the 404 page).",
+        whatsapp_message="Hello, I need help finding information about Tarteel House Quran classes.",
     ),
     PageConfig(
         "index.html",
         None,
-        whatsapp_message="Hello, I have a question about Tarteel House Quran classes for my child (from the homepage).",
+        whatsapp_message="Hello, I have a question about Tarteel House online Quran classes for my child.",
     ),
     PageConfig(
         "about/index.html",
         "about",
-        whatsapp_message="Hello, I have a question about Tarteel House (from the About page).",
+        whatsapp_message="Hello, I have a question about Tarteel House online Quran classes for children.",
     ),
     PageConfig(
         "blog/index.html",
         None,
-        whatsapp_message="Hello, I have a question after reading the Tarteel House parent guides (from the Blog page).",
+        whatsapp_message="Hello, I have a question after reading the Tarteel House parent guides.",
     ),
     PageConfig(
         "blog/child-refuses-quran-practice/index.html",
@@ -163,7 +163,7 @@ PAGE_CONFIGS = (
     PageConfig(
         "book-trial/index.html",
         None,
-        whatsapp_message="Hello, I have a question about booking a free Quran trial lesson (from the Book Trial page).",
+        whatsapp_message="Hello, I have a question before booking a free Quran trial lesson for my child.",
     ),
     PageConfig(
         "fa/index.html",
@@ -203,7 +203,7 @@ PAGE_CONFIGS = (
     PageConfig(
         "faq/index.html",
         None,
-        whatsapp_message="Hello, I have a question after reading the Tarteel House FAQ page.",
+        whatsapp_message="Hello, I have a question after reading the Tarteel House FAQ.",
     ),
     PageConfig(
         "female-quran-teacher-for-kids/index.html",
@@ -213,7 +213,7 @@ PAGE_CONFIGS = (
     PageConfig(
         "how-it-works/index.html",
         "how_it_works",
-        whatsapp_message="Hello, I have a question about how Tarteel House Quran classes work (from the How It Works page).",
+        whatsapp_message="Hello, I have a question about how Tarteel House online Quran classes work.",
     ),
     PageConfig(
         "noorani-qaida-classes-for-kids/index.html",
@@ -243,22 +243,22 @@ PAGE_CONFIGS = (
     PageConfig(
         "pricing/index.html",
         "pricing",
-        whatsapp_message="Hello, I have a question about Tarteel House lesson packages and pricing (from the Pricing page).",
+        whatsapp_message="Hello, I have a question about Tarteel House lesson packages and pricing.",
     ),
     PageConfig(
         "privacy-policy/index.html",
         None,
-        whatsapp_message="Hello, I have a question about Tarteel House (from the Privacy Policy page).",
+        whatsapp_message="Hello, I have a question about Tarteel House privacy and online lessons.",
     ),
     PageConfig(
         "quran-classes-in-farsi-and-dari/index.html",
         None,
-        whatsapp_message="Hello, I have a question about Quran classes in Farsi and Dari for my child (from the Persian lessons page).",
+        whatsapp_message="Hello, I have a question about online Quran classes in Farsi and Dari for my child.",
     ),
     PageConfig(
         "quran-classes-in-turkish/index.html",
         None,
-        whatsapp_message="Hello, I have a question about Quran classes in Turkish for my child (from the Turkish lessons page).",
+        whatsapp_message="Hello, I have a question about online Quran classes in Turkish for my child.",
     ),
     PageConfig(
         "quran-memorization-for-kids/index.html",
@@ -283,12 +283,12 @@ PAGE_CONFIGS = (
     PageConfig(
         "teachers/index.html",
         "teachers",
-        whatsapp_message="Hello, I have a question about Tarteel House Quran teachers (from the Teachers page).",
+        whatsapp_message="Hello, I have a question about Tarteel House Quran teachers for my child.",
     ),
     PageConfig(
         "terms/index.html",
         None,
-        whatsapp_message="Hello, I have a question about Tarteel House (from the Terms page).",
+        whatsapp_message="Hello, I have a question about Tarteel House lessons and terms.",
     ),
     PageConfig(
         "tr/index.html",

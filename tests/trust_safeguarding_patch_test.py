@@ -216,12 +216,24 @@ class TrustSafeguardingPatchTests(unittest.TestCase):
         for path in UNCHANGED_FOOTER_PAGES:
             self.assertNotIn('class="footer__contact-link"', source(path), path)
 
-        for path in ("teachers/index.html", "pricing/index.html"):
+        for path in (
+            "index.html",
+            "how-it-works/index.html",
+            "teachers/index.html",
+            "pricing/index.html",
+            "online-quran-classes-for-kids-in-europe/index.html",
+            "online-quran-classes-for-kids-in-germany/index.html",
+            "online-quran-classes-for-kids-in-the-us/index.html",
+            "female-quran-teacher-for-kids/index.html",
+            "quran-classes-in-farsi-and-dari/index.html",
+            "quran-classes-in-turkish/index.html",
+        ):
             page = source(path)
             self.assertRegex(
                 page,
                 rf'<a href="{re.escape(WHATSAPP_URL)}\?text=[^"]+" class="final-cta__secondary-link" '
-                r'target="_blank" rel="noopener noreferrer" aria-label="[^"]+">Ask a question</a>',
+                r'target="_blank" rel="noopener noreferrer" aria-label="[^"]+">Ask a question on WhatsApp</a>',
+                path,
             )
 
     def test_changed_pages_keep_balanced_html(self):

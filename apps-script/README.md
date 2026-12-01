@@ -10,10 +10,13 @@ This file documents the repository implementation, not current production health
 - `Code.gs` — booking validation, persistence and response handling.
 - `AbuseProtection.gs` — bounded new-request budgets and body-size guard.
 - `NotificationRecovery.gs` — notification queue, worker and owner helpers.
-- `ParentConfirmation.gs` — the parent's confirmation email and the founder's
-  WhatsApp reply link.
-- `CrmOperations.gs` — additive, owner-run CRM columns, dropdown validation,
-  `TeacherCapacity` and `PipelineSummary` dashboard setup helpers.
+- `ParentConfirmation.gs` — the parent's confirmation email and schedule- and
+  stage-aware WhatsApp reply drafts (`first_contact`, `follow_up_contact`,
+  `trial_reminder`, `post_trial_offer`).
+- `CrmOperations.gs` — additive, owner-run CRM columns (including `lost_reason`),
+  dropdown validation, `TeacherCapacity`, `PipelineSummary`, `FollowUpQueue`
+  (with one-tap stage-matched WhatsApp draft links), and the `Tarteel House CRM`
+  Google Sheets menu.
 - `LeadDigest.gs` — fail-closed, PII-minimized daily internal BI digest and
   `08:00 Europe/Madrid` trigger helpers.
 
@@ -23,7 +26,7 @@ the source of truth; copy every `.gs` file when updating the deployment.
 ## Setup reference (live deployment status must be confirmed)
 1. Open the booking Google Sheet.
 2. Extensions → Apps Script.
-3. Copy all four `.gs` files into matching files in the editor.
+3. Copy all six `.gs` files into matching files in the editor.
 4. Save. Deploy → New deployment → **Web app**:
    - Execute as: **Me**
    - Who has access: **Anyone**
@@ -32,7 +35,7 @@ the source of truth; copy every `.gs` file when updating the deployment.
 
 ## Updating the script
 1. Edit the appropriate `apps-script/*.gs` files in this repo.
-2. Copy all four current files into the bound Apps Script editor. A file that
+2. Copy all six current `.gs` files into the bound Apps Script editor. A file that
    does not exist there yet is added with **+ → Script** and named exactly as
    in this directory, without the `.gs` ending.
 3. Save. Deploy → **Manage deployments** → pencil icon on the existing
@@ -244,11 +247,20 @@ is not left without any written acknowledgment while they wait to be contacted.
 
 The founder notification also gains a `Reply on WhatsApp` link. It opens the
 family's chat with a first message drafted in the lesson language, using the
-saved parent and child names. It is a draft: nothing is sent until the founder
-presses send in WhatsApp. Parents sometimes keep their national 0 after the
-country code (`+32 0488 ...`), which WhatsApp cannot open; for a short list of
-country codes where that 0 is never valid (`WHATSAPP_TRUNK_ZERO_CODES`), the
-link drops it. The number saved in the Sheet is left exactly as submitted.
+saved parent name, child name, and preferred schedule (`preferred_days` /
+`preferred_time`). It is a draft: nothing is sent until the founder presses
+send in WhatsApp. Parents sometimes keep their national 0 after the country
+code (`+32 0488 ...`), which WhatsApp cannot open; for a short list of country
+codes where that 0 is never valid (`WHATSAPP_TRUNK_ZERO_CODES`), the link
+drops it. The number saved in the Sheet is left exactly as submitted.
+
+Inside the restricted Bookings workbook, running `setupCrmAndCapacitySheets`
+or `refreshFollowUpQueue` (also available under the **Tarteel House CRM**
+spreadsheet menu) maintains a separate `FollowUpQueue` tab listing active
+genuine leads sorted by urgency, each with a clickable `=HYPERLINK(...)`
+WhatsApp draft matched to the lead's stage (`first_contact`,
+`follow_up_contact`, `trial_reminder`, or `post_trial_offer`) and lesson
+language. It never modifies `Bookings` rows or interferes with `doPost()`.
 
 Local tests cannot prove inbox delivery, spam placement or how a mail client
 renders the HTML. After deploying, submit one authorized test booking with an
