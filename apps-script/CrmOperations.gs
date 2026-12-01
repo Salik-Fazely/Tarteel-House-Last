@@ -214,6 +214,7 @@ function evaluateTeacherCapacity_(capacityRows, warningThreshold) {
     Persian: { configuredTeachers: 0, totalTeachers: 0, remainingSlots: 0, openTrialSlots: 0 }
   };
   let configuredCount = 0;
+  let unconfirmedActiveCount = 0;
 
   (capacityRows || []).forEach(function (row) {
     const name = String(row.teacher_name || '').trim();
@@ -226,14 +227,20 @@ function evaluateTeacherCapacity_(capacityRows, warningThreshold) {
     const capRaw = String(row.weekly_slot_capacity == null ? '' : row.weekly_slot_capacity).trim();
     const activeRaw = String(row.active_weekly_lessons == null ? '' : row.active_weekly_lessons).trim();
     const trialRaw = String(row.open_trial_slots_this_week == null ? '' : row.open_trial_slots_this_week).trim();
-    const configured = capRaw !== '' && Number.isFinite(Number(capRaw));
-    const capacity = configured ? Math.max(0, Number(capRaw)) : null;
-    const active = activeRaw !== '' && Number.isFinite(Number(activeRaw)) ? Math.max(0, Number(activeRaw)) : 0;
+    const hasCapacity = capRaw !== '' && Number.isFinite(Number(capRaw));
+    const hasActive = activeRaw !== '' && Number.isFinite(Number(activeRaw));
+    const configured = hasCapacity && hasActive;
+    const capacity = hasCapacity ? Math.max(0, Number(capRaw)) : null;
+    const active = hasActive ? Math.max(0, Number(activeRaw)) : null;
     const remaining = configured ? Math.max(0, capacity - active) : null;
     const openTrials = trialRaw !== '' && Number.isFinite(Number(trialRaw)) ? Math.max(0, Number(trialRaw)) : null;
     const accepting = String(row.accepting_trials || '').trim() || (configured ? 'Yes' : 'Unconfirmed');
 
-    if (configured) configuredCount += 1;
+    if (configured) {
+      configuredCount += 1;
+    } else if (hasCapacity && !hasActive) {
+      unconfirmedActiveCount += 1;
+    }
 
     languages.forEach(function (lang) {
       if (!languageStats[lang]) {
@@ -252,7 +259,7 @@ function evaluateTeacherCapacity_(capacityRows, warningThreshold) {
       languages: languages,
       configured: configured,
       weekly_slot_capacity: capacity,
-      active_weekly_lessons: configured ? active : null,
+      active_weekly_lessons: active,
       remaining_weekly_slots: remaining,
       accepting_trials: accepting,
       open_trial_slots_this_week: openTrials
@@ -260,14 +267,19 @@ function evaluateTeacherCapacity_(capacityRows, warningThreshold) {
   });
 
   const warnings = [];
-  if (configuredCount === 0) {
+  if (configuredCount === 0 && unconfirmedActiveCount > 0) {
+    warnings.push(
+      'Active weekly lesson counts are unconfirmed in TeacherCapacity (' +
+      unconfirmedActiveCount + ' teacher(s) have weekly_slot_capacity set without active_weekly_lessons).'
+    );
+  } else if (configuredCount === 0) {
     warnings.push('Teacher capacity is not yet configured in the TeacherCapacity tab.');
   } else {
     Object.keys(languageStats).forEach(function (lang) {
       const stat = languageStats[lang];
       if (stat.totalTeachers === 0) return;
       if (stat.configuredTeachers === 0) {
-        warnings.push(lang + ': capacity unconfirmed (' + stat.totalTeachers + ' teacher(s) without weekly slot numbers).');
+        warnings.push(lang + ': capacity unconfirmed (' + stat.totalTeachers + ' teacher(s) without confirmed weekly slot counts).');
       } else if (stat.remainingSlots <= threshold) {
         warnings.push(lang + ' bottleneck: only ' + stat.remainingSlots + ' weekly slot(s) remaining across ' + stat.configuredTeachers + ' configured teacher(s).');
       }
@@ -275,6 +287,8 @@ function evaluateTeacherCapacity_(capacityRows, warningThreshold) {
     teachers.forEach(function (teacher) {
       if (teacher.configured && teacher.remaining_weekly_slots <= 1) {
         warnings.push(teacher.teacher_name + ': ' + teacher.remaining_weekly_slots + ' weekly slot(s) remaining (' + teacher.accepting_trials + ').');
+      } else if (teacher.weekly_slot_capacity !== null && teacher.active_weekly_lessons === null) {
+        warnings.push(teacher.teacher_name + ': active_weekly_lessons is unconfirmed (remaining slots unknown).');
       }
     });
   }
@@ -282,6 +296,7 @@ function evaluateTeacherCapacity_(capacityRows, warningThreshold) {
   return {
     configured: configuredCount > 0,
     configuredCount: configuredCount,
+    unconfirmedActiveCount: unconfirmedActiveCount,
     totalTeachers: teachers.length,
     teachers: teachers,
     languages: languageStats,
@@ -575,7 +590,7 @@ function ensureTeacherCapacityTab_(spreadsheet) {
       teacher.languages.join(', '),
       '',
       '',
-      '=IF(ISNUMBER(C' + rowNum + '),MAX(0,C' + rowNum + '-N(D' + rowNum + ')),"")',
+      '=IF(AND(ISNUMBER(C' + rowNum + '),ISNUMBER(D' + rowNum + ')),MAX(0,C' + rowNum + '-D' + rowNum + '),IF(ISNUMBER(C' + rowNum + '),"Active count unconfirmed",""))',
       '',
       '',
       'Leave blank until confirmed; update weekly_slot_capacity and active_weekly_lessons manually.'
@@ -593,10 +608,10 @@ function ensureTeacherCapacityTab_(spreadsheet) {
 
   const langSummary = [
     ['Language', 'Teachers', 'Remaining Weekly Slots', 'Bottleneck Watch (<=2 slots)'],
-    ['English', '=COUNTIF(B2:B5,"*English*")', '=SUMIF(B2:B5,"*English*",E2:E5)', '=IF(COUNTIFS(B2:B5,"*English*",C2:C5,">0")=0,"UNCONFIRMED",IF(C9<=2,"BOTTLENECK","OK"))'],
-    ['Arabic', '=COUNTIF(B2:B5,"*Arabic*")', '=SUMIF(B2:B5,"*Arabic*",E2:E5)', '=IF(COUNTIFS(B2:B5,"*Arabic*",C2:C5,">0")=0,"UNCONFIRMED",IF(C10<=2,"BOTTLENECK","OK"))'],
-    ['Turkish', '=COUNTIF(B2:B5,"*Turkish*")', '=SUMIF(B2:B5,"*Turkish*",E2:E5)', '=IF(COUNTIFS(B2:B5,"*Turkish*",C2:C5,">0")=0,"UNCONFIRMED",IF(C11<=2,"BOTTLENECK","OK"))'],
-    ['Persian', '=COUNTIF(B2:B5,"*Persian*")', '=SUMIF(B2:B5,"*Persian*",E2:E5)', '=IF(COUNTIFS(B2:B5,"*Persian*",C2:C5,">0")=0,"UNCONFIRMED",IF(C12<=2,"BOTTLENECK","OK"))']
+    ['English', '=COUNTIF(B2:B5,"*English*")', '=SUMIF(B2:B5,"*English*",E2:E5)', '=IF(COUNTIFS(B2:B5,"*English*",C2:C5,">0",D2:D5,">=0")=0,"UNCONFIRMED",IF(C9<=2,"BOTTLENECK","OK"))'],
+    ['Arabic', '=COUNTIF(B2:B5,"*Arabic*")', '=SUMIF(B2:B5,"*Arabic*",E2:E5)', '=IF(COUNTIFS(B2:B5,"*Arabic*",C2:C5,">0",D2:D5,">=0")=0,"UNCONFIRMED",IF(C10<=2,"BOTTLENECK","OK"))'],
+    ['Turkish', '=COUNTIF(B2:B5,"*Turkish*")', '=SUMIF(B2:B5,"*Turkish*",E2:E5)', '=IF(COUNTIFS(B2:B5,"*Turkish*",C2:C5,">0",D2:D5,">=0")=0,"UNCONFIRMED",IF(C11<=2,"BOTTLENECK","OK"))'],
+    ['Persian', '=COUNTIF(B2:B5,"*Persian*")', '=SUMIF(B2:B5,"*Persian*",E2:E5)', '=IF(COUNTIFS(B2:B5,"*Persian*",C2:C5,">0",D2:D5,">=0")=0,"UNCONFIRMED",IF(C12<=2,"BOTTLENECK","OK"))']
   ];
   sheet.getRange(8, 1, langSummary.length, 4).setValues(langSummary);
   sheet.getRange(8, 1, 1, 4).setFontWeight('bold');
@@ -689,18 +704,27 @@ function ensurePipelineSummaryTab_(spreadsheet, bookingHeaders) {
   return { sheet: sheet, created: true };
 }
 
+function formatContactHyperlinkFormula_(url, label) {
+  const safeUrl = String(url == null ? '' : url).trim();
+  const isWhatsapp = safeUrl.indexOf('https://wa.me/') === 0;
+  const isMailto = safeUrl.indexOf('mailto:') === 0 && !/[\r\n]/.test(safeUrl);
+  if (!isWhatsapp && !isMailto) return '';
+  const escapedUrl = safeUrl.replace(/"/g, '%22');
+  const escapedLabel = String(label || 'Open Draft').replace(/"/g, '""');
+  return '=HYPERLINK("' + escapedUrl + '","' + escapedLabel + '")';
+}
+
 function formatWhatsappHyperlinkFormula_(url, label) {
   const safeUrl = String(url == null ? '' : url).trim();
   if (safeUrl.indexOf('https://wa.me/') !== 0) return '';
-  const escapedUrl = safeUrl.replace(/"/g, '%22');
-  const escapedLabel = String(label || 'Open WhatsApp Draft').replace(/"/g, '""');
-  return '=HYPERLINK("' + escapedUrl + '","' + escapedLabel + '")';
+  return formatContactHyperlinkFormula_(safeUrl, label || 'Open WhatsApp Draft');
 }
 
 /**
  * Pure Follow-Up Queue row builder. Excludes Test / Internal, Enrolled, and Lost
  * leads, sorts active genuine leads by urgency, and attaches a stage- and
- * language-matched one-tap WhatsApp draft link. Guards all visitor text with
+ * language-matched one-tap WhatsApp draft link (or mailto: fallback when the
+ * saved WhatsApp number is invalid). Guards all visitor text with
  * literalSheetValue_() so untrusted values cannot become Sheet formulas.
  */
 function buildFollowUpQueueRows_(bookingHeaders, bookingRows, nowMs) {
@@ -747,13 +771,18 @@ function buildFollowUpQueueRows_(bookingHeaders, bookingRows, nowMs) {
       actionText = 'Waiting ' + ageHours + 'h — send first reply & propose 2 trial slots';
       draftStage = 'first_contact';
       linkLabel = 'Send First Reply';
-    } else if ((status === 'Trial Completed' || status === 'Follow-up Required') &&
-        (!followUpStr || followUpStr <= todayStr)) {
+    } else if (status === 'Trial Completed' && (!followUpStr || followUpStr <= todayStr)) {
       rank = 2;
       priorityLabel = '2 - POST-TRIAL OFFER DUE';
       actionText = 'Send trial summary & Starter/Steady/Committed package offer';
       draftStage = 'post_trial_offer';
       linkLabel = 'Send Package Offer';
+    } else if (status === 'Follow-up Required' && (!followUpStr || followUpStr <= todayStr)) {
+      rank = 2;
+      priorityLabel = '2 - POST-TRIAL CHECK-IN DUE';
+      actionText = 'Send single calm 48h check-in (or close with lost_reason if confirmed)';
+      draftStage = 'post_trial_checkin';
+      linkLabel = 'Send 48h Check-In';
     } else if (status === 'New Lead') {
       rank = 2;
       priorityLabel = '2 - NEW LEAD';
@@ -773,12 +802,18 @@ function buildFollowUpQueueRows_(bookingHeaders, bookingRows, nowMs) {
       actionText = 'Send Zoom / Google Meet reminder before the trial';
       draftStage = 'trial_reminder';
       linkLabel = 'Send Trial Reminder';
-    } else if (status === 'Trial Completed' || status === 'Follow-up Required') {
+    } else if (status === 'Trial Completed') {
       rank = 4;
       priorityLabel = '4 - SCHEDULED FOLLOW-UP';
       actionText = 'Follow up on ' + followUpStr + ' about continuing with a package';
       draftStage = 'post_trial_offer';
       linkLabel = 'Send Package Offer';
+    } else if (status === 'Follow-up Required') {
+      rank = 4;
+      priorityLabel = '4 - SCHEDULED CHECK-IN';
+      actionText = 'Send calm 48h check-in on ' + followUpStr + ' if still no reply';
+      draftStage = 'post_trial_checkin';
+      linkLabel = 'Send 48h Check-In';
     } else {
       rank = 5;
       priorityLabel = '5 - AWAITING REPLY';
@@ -788,6 +823,16 @@ function buildFollowUpQueueRows_(bookingHeaders, bookingRows, nowMs) {
     }
 
     const waUrl = draftStage ? whatsappStageLink_(draftStage, record) : '';
+    const emailUrl = (!waUrl && draftStage && typeof emailFallbackLink_ === 'function')
+      ? emailFallbackLink_(draftStage, record)
+      : '';
+    let contactCell = '(no valid WhatsApp or email)';
+    if (waUrl) {
+      contactCell = formatWhatsappHyperlinkFormula_(waUrl, linkLabel);
+    } else if (emailUrl) {
+      contactCell = formatContactHyperlinkFormula_(emailUrl, 'Email Fallback (' + linkLabel + ')');
+      actionText += ' [Invalid WhatsApp — email fallback]';
+    }
     const schedule = formatPreferredSchedule_(record.preferred_days, record.preferred_time, 'english');
 
     items.push({
@@ -808,7 +853,7 @@ function buildFollowUpQueueRows_(bookingHeaders, bookingRows, nowMs) {
         trialStr,
         followUpStr,
         actionText,
-        waUrl ? formatWhatsappHyperlinkFormula_(waUrl, linkLabel) : '(invalid WhatsApp number)'
+        contactCell
       ]
     });
   });

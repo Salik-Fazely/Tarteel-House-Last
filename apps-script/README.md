@@ -12,15 +12,17 @@ This file documents the repository implementation, not current production health
 - `Code.gs` — booking validation, persistence and response handling.
 - `AbuseProtection.gs` — bounded new-request budgets and body-size guard.
 - `NotificationRecovery.gs` — notification queue, worker and owner helpers.
-- `ParentConfirmation.gs` — the parent's confirmation email and schedule- and
-  stage-aware WhatsApp reply drafts (`first_contact`, `follow_up_contact`,
-  `trial_reminder`, `post_trial_offer`).
+- `ParentConfirmation.gs` — the parent's confirmation email, schedule-, teacher-,
+  and stage-aware WhatsApp reply drafts (`first_contact`, `follow_up_contact`,
+  `trial_reminder`, `post_trial_offer`, `post_trial_checkin`), and safe `mailto:`
+  fallback links when a saved WhatsApp number is invalid.
 - `CrmOperations.gs` — additive, owner-run CRM columns (including `lost_reason`),
   dropdown validation, `TeacherCapacity`, `PipelineSummary`, `FollowUpQueue`
-  (with one-tap stage-matched WhatsApp draft links), and the `Tarteel House CRM`
-  Google Sheets menu.
-- `LeadDigest.gs` — fail-closed, PII-minimized daily internal BI digest and
-  `08:00 Europe/Madrid` trigger helpers.
+  (with one-tap stage-matched WhatsApp or email fallback draft links), and the
+  `Tarteel House CRM` Google Sheets menu.
+- `LeadDigest.gs` — fail-closed, PII-minimized daily internal BI digest (12-hour
+  internal overdue contact alert; public response wording remains "normally
+  within two days") and `08:00 Europe/Madrid` trigger helpers.
 
 All files in this directory belong to the same Apps Script project. This directory is
 the source of truth.
@@ -284,8 +286,10 @@ or `refreshFollowUpQueue` (also available under the **Tarteel House CRM**
 spreadsheet menu) maintains a separate `FollowUpQueue` tab listing active
 genuine leads sorted by urgency, each with a clickable `=HYPERLINK(...)`
 WhatsApp draft matched to the lead's stage (`first_contact`,
-`follow_up_contact`, `trial_reminder`, or `post_trial_offer`) and lesson
-language. It never modifies `Bookings` rows or interferes with `doPost()`.
+`follow_up_contact`, `trial_reminder`, `post_trial_offer`, or
+`post_trial_checkin`), assigned teacher, and lesson language — falling back to
+a safe `mailto:` draft whenever the saved WhatsApp number cannot be opened. It
+never modifies `Bookings` rows or interferes with `doPost()`.
 
 Local tests cannot prove inbox delivery, spam placement or how a mail client
 renders the HTML. After deploying, submit one authorized test booking with an
