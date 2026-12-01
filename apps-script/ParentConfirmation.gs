@@ -83,15 +83,15 @@ const PARENT_CONFIRMATION_COPY = {
 // The founder's first WhatsApp message, pre-written in the family's language.
 // It opens as a draft in WhatsApp and can be edited before sending.
 const WHATSAPP_REPLY_COPY = {
-  english: 'Hello {parent}, this is Tarteel House. Thank you for requesting a free 40-minute Qur\'an trial lesson for {child}. Which day and time would suit you this week?',
-  persian: 'سلام {parent} عزیز، از Tarteel House پیام می‌دهیم. از درخواست جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child} سپاسگزاریم. این هفته چه روز و ساعتی برای شما مناسب است؟',
-  turkish: 'Merhaba {parent}, Tarteel House’tan yazıyoruz. {child} için ücretsiz 40 dakikalık Kur’an deneme dersi talebiniz için teşekkür ederiz. Bu hafta hangi gün ve saat sizin için uygun olur?'
+  english: 'Hello {parent}, this is Tarteel House. Thank you for requesting a free 40-minute Qur\'an trial lesson for {child}.{teacher_intro} Here are two open times in your local time: 1) [Day/Time 1] 2) [Day/Time 2]. Which works better for you?',
+  persian: 'سلام {parent} عزیز، از Tarteel House پیام می‌دهیم. از درخواست جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child} سپاسگزاریم.{teacher_intro} دو وقت آزاد به وقت محلی شما: ۱) [روز/ساعت ۱] ۲) [روز/ساعت ۲]. کدام زمان برایتان مناسب‌تر است؟',
+  turkish: 'Merhaba {parent}, Tarteel House’tan yazıyoruz. {child} için ücretsiz 40 dakikalık Kur’an deneme dersi talebiniz için teşekkür ederiz.{teacher_intro} Yerel saatinize göre iki uygun zamanımız: 1) [Gün/Saat 1] 2) [Gün/Saat 2]. Hangisi sizin için daha uygun olur?'
 };
 
 const WHATSAPP_REPLY_WITH_SCHEDULE_COPY = {
-  english: 'Hello {parent}, this is Tarteel House. Thank you for requesting a free 40-minute Qur\'an trial lesson for {child}. I saw you prefer {schedule} — I can suggest two open times that fit your schedule. Which day and time would work best this week?',
-  persian: 'سلام {parent} عزیز، از Tarteel House پیام می‌دهیم. از درخواست جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child} سپاسگزاریم. دیدم زمان ترجیحی شما {schedule} است؛ می‌توانم دو وقت آزاد متناسب با برنامه شما پیشنهاد بدهم. کدام روز و ساعت این هفته برای شما مناسب‌تر است؟',
-  turkish: 'Merhaba {parent}, Tarteel House’tan yazıyoruz. {child} için ücretsiz 40 dakikalık Kur’an deneme dersi talebiniz için teşekkür ederiz. Tercih ettiğiniz zamanın {schedule} olduğunu gördük; programınıza uygun iki boş saat paylaşabiliriz. Bu hafta hangi gün ve saat sizin için en uygun olur?'
+  english: 'Hello {parent}, this is Tarteel House. Thank you for requesting a free 40-minute Qur\'an trial lesson for {child}.{teacher_intro} I saw you prefer {schedule} — here are two open times in your local time: 1) [Day/Time 1] 2) [Day/Time 2]. Which works better for you?',
+  persian: 'سلام {parent} عزیز، از Tarteel House پیام می‌دهیم. از درخواست جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child} سپاسگزاریم.{teacher_intro} دیدم زمان ترجیحی شما {schedule} است؛ دو وقت آزاد به وقت محلی شما: ۱) [روز/ساعت ۱] ۲) [روز/ساعت ۲]. کدام زمان برایتان مناسب‌تر است؟',
+  turkish: 'Merhaba {parent}, Tarteel House’tan yazıyoruz. {child} için ücretsiz 40 dakikalık Kur’an deneme dersi talebiniz için teşekkür ederiz.{teacher_intro} Tercih ettiğiniz zamanın {schedule} olduğunu gördük; yerel saatinize göre iki uygun zamanımız: 1) [Gün/Saat 1] 2) [Gün/Saat 2]. Hangisi sizin için daha uygun olur?'
 };
 
 const WHATSAPP_DAY_LABELS = {
@@ -115,14 +115,61 @@ const WHATSAPP_STAGE_COPY = {
     turkish: 'Merhaba {parent}, Tarteel House’tan {child} için ücretsiz 40 dakikalık Kur’an deneme dersi hakkında nazikçe hatırlatma yapmak istedik. {schedule_or_week} birkaç uygun saat önermemizi ister misiniz?'
   },
   trial_reminder: {
-    english: 'Hello {parent}, looking forward to {child}\'s free 40-minute Qur\'an trial lesson{trial_on}. We will meet live on Zoom or Google Meet — please let us know if you need any help joining beforehand.',
-    persian: 'سلام {parent} عزیز، منتظر جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child}{trial_on} هستیم. کلاس به‌صورت زنده در Zoom یا Google Meet برگزار می‌شود؛ اگر پیش از جلسه برای اتصال به کمک نیاز داشتید حتماً به ما اطلاع دهید.',
-    turkish: 'Merhaba {parent}, {child} için ücretsiz 40 dakikalık Kur’an deneme dersini{trial_on} heyecanla bekliyoruz. Dersimiz Zoom veya Google Meet üzerinden canlı yapılacaktır; öncesinde bağlantı konusunda desteğe ihtiyacınız olursa bize yazabilirsiniz.'
+    english: 'Hello {parent}, looking forward to {child}\'s free 40-minute Qur\'an trial lesson{with_teacher}{trial_on}. We will meet live on Zoom or Google Meet — please let us know if you need any help joining beforehand.',
+    persian: 'سلام {parent} عزیز، منتظر جلسه آزمایشی رایگان ۴۰ دقیقه‌ای قرآن برای {child}{with_teacher}{trial_on} هستیم. کلاس به‌صورت زنده در Zoom یا Google Meet برگزار می‌شود؛ اگر پیش از جلسه برای اتصال به کمک نیاز داشتید حتماً به ما اطلاع دهید.',
+    turkish: 'Merhaba {parent}, {child} için{with_teacher} ücretsiz 40 dakikalık Kur’an deneme dersini{trial_on} heyecanla bekliyoruz. Dersimiz Zoom veya Google Meet üzerinden canlı yapılacaktır; öncesinde bağlantı konusunda desteğe ihtiyacınız olursa bize yazabilirsiniz.'
   },
   post_trial_offer: {
-    english: 'Hello {parent}, thank you for joining {child}\'s free trial lesson with Tarteel House. How did {child} find the session? If you would like to continue 40-minute one-to-one lessons with the same dedicated teacher, our packages are Starter (6 lessons, €120), Steady (12 lessons, €220, up to 4 make-up lessons — most popular), or Committed (25 lessons, €400, up to 4 make-up lessons). Each package is valid for one year with no monthly subscription. Let me know which package fits best and I will share payment details and confirm {child}\'s weekly slot.',
-    persian: 'سلام {parent} عزیز، از حضور شما و {child} در جلسه آزمایشی رایگان Tarteel House سپاسگزاریم. جلسه برای {child} چطور بود؟ اگر مایل به ادامه کلاس‌های یک‌به‌یک ۴۰ دقیقه‌ای با همان معلم ثابت هستید، بسته‌های ما عبارت‌اند از: Starter (۶ جلسه، ۱۲۰ یورو)، Steady (۱۲ جلسه، ۲۲۰ یورو، تا ۴ جلسه جبرانی — محبوب‌ترین انتخاب) و Committed (۲۵ جلسه، ۴۰۰ یورو، تا ۴ جلسه جبرانی). هر بسته یک سال اعتبار دارد و اشتراک ماهانه ندارد. هر بسته‌ای برایتان مناسب‌تر است بفرمایید تا اطلاعات پرداخت را ارسال کنیم و زمان هفتگی {child} را قطعی کنیم.',
-    turkish: 'Merhaba {parent}, {child} ile Tarteel House ücretsiz deneme dersimize katıldığınız için teşekkür ederiz. {child} dersi nasıl buldu? Aynı öğretmenle 40 dakikalık birebir derslere devam etmek isterseniz paketlerimiz: Starter (6 ders, 120 €), Steady (12 ders, 220 €, 4 telafi dersine kadar — en çok tercih edilen) ve Committed (25 ders, 400 €, 4 telafi dersine kadar). Her paket bir yıl geçerlidir ve aylık abonelik yoktur. Sizin için uygun paketi paylaşmanız halinde ödeme bilgilerini gönderip {child} için haftalık ders saatini netleştirebiliriz.'
+    english: 'Hello {parent}, thank you for joining {child}\'s free trial lesson{with_teacher} at Tarteel House. [Teacher note: 1 specific strength & 8-week goal]. If you would like to continue 40-minute one-to-one lessons with the same dedicated teacher, our packages are Starter (6 lessons, €120), Steady (12 lessons, €220, up to 4 make-up lessons — most popular), or Committed (25 lessons, €400, up to 4 make-up lessons). Each package is valid for one year with no monthly subscription (https://www.tarteelhouse.com/pricing/). Let me know which package fits best and I will share payment details and confirm {child}\'s weekly slot.',
+    persian: 'سلام {parent} عزیز، از حضور شما و {child} در جلسه آزمایشی رایگان{with_teacher} در Tarteel House سپاسگزاریم. [یادداشت معلم: ۱ نکته مثبت و هدف ۸ هفته]. اگر مایل به ادامه کلاس‌های یک‌به‌یک ۴۰ دقیقه‌ای با همان معلم ثابت هستید، بسته‌های ما عبارت‌اند از: Starter (۶ جلسه، ۱۲۰ یورو)، Steady (۱۲ جلسه، ۲۲۰ یورو، تا ۴ جلسه جبرانی — محبوب‌ترین انتخاب) و Committed (۲۵ جلسه، ۴۰۰ یورو، تا ۴ جلسه جبرانی). هر بسته یک سال اعتبار دارد و اشتراک ماهانه ندارد (https://www.tarteelhouse.com/fa/#hazineha). هر بسته‌ای برایتان مناسب‌تر است بفرمایید تا اطلاعات پرداخت را ارسال کنیم و زمان هفتگی {child} را قطعی کنیم.',
+    turkish: 'Merhaba {parent}, {child} için{with_teacher} yaptığımız Tarteel House ücretsiz deneme dersine katıldığınız için teşekkür ederiz. [Öğretmen notu: 1 somut başarı ve 8 haftalık hedef]. Aynı öğretmenle 40 dakikalık birebir derslere devam etmek isterseniz paketlerimiz: Starter (6 ders, 120 €), Steady (12 ders, 220 €, 4 telafi dersine kadar — en çok tercih edilen) ve Committed (25 ders, 400 €, 4 telafi dersine kadar). Her paket bir yıl geçerlidir ve aylık abonelik yoktur (https://www.tarteelhouse.com/tr/#ucretler). Sizin için uygun paketi paylaşmanız halinde ödeme bilgilerini gönderip {child} için haftalık ders saatini netleştirebiliriz.'
+  },
+  post_trial_checkin: {
+    english: 'Hello {parent}, just checking in gently after {child}\'s free trial lesson{with_teacher} at Tarteel House. If you decided to pause or try another option, completely understood — even one line of honest feedback helps our small school improve. And if you would like to reserve a weekly slot or have any question about scheduling or packages, we are happy to help.',
+    persian: 'سلام {parent} عزیز، پس از جلسه آزمایشی رایگان {child}{with_teacher} در Tarteel House احوالپرسی کوتاهی می‌کنیم. اگر فعلاً تصمیم به صبر کردن یا گزینه دیگری گرفته‌اید هیچ اشکالی ندارد — حتی یک جمله بازخورد صادقانه به بهتر شدن مدرسه کوچک ما کمک زیادی می‌کند. و اگر مایل به رزرو زمان هفتگی هستید یا پرسشی درباره زمان‌بندی یا بسته‌ها دارید، با کمال میل در خدمتیم.',
+    turkish: 'Merhaba {parent}, {child} için{with_teacher} yaptığımız ücretsiz deneme dersinden sonra kısaca halinizi sormak istedik. Şimdilik ara vermeye ya da farklı bir seçeneğe karar verdiyseniz hiç sorun değil — tek cümlelik samimi bir geri bildirim bile küçük okulumuzu geliştirmemize yardımcı olur. Haftalık ders saati ayırtmak ya da program veya paketler hakkında soru sormak isterseniz memnuniyetle yardımcı oluruz.'
+  }
+};
+
+// Concise email fallback drafts used in FollowUpQueue when a saved WhatsApp
+// number is invalid or malformed, keeping encoded mailto: URLs compact (<2,000 chars).
+const EMAIL_FALLBACK_SUBJECTS = {
+  english: 'Your free Qur\'an trial for {child} | Tarteel House',
+  persian: 'جلسه آزمایشی رایگان قرآن برای {child} | Tarteel House',
+  turkish: '{child} için ücretsiz Kur’an deneme dersi | Tarteel House'
+};
+
+const EMAIL_FALLBACK_CHILD_DEFAULT = {
+  english: 'your child',
+  persian: 'فرزندتان',
+  turkish: 'çocuğunuz'
+};
+
+const EMAIL_FALLBACK_COPY = {
+  first_contact: {
+    english: 'Hello {parent}, thank you for requesting a free 40-minute Qur\'an trial lesson for {child}.{teacher_intro} We could not connect to the WhatsApp number on your form, so here are two open times in your local time: 1) [Day/Time 1] 2) [Day/Time 2]. Reply to this email or message us on WhatsApp: https://wa.me/34614494311',
+    persian: 'سلام {parent} عزیز، شماره واتس‌اپ فرم متصل نشد.{teacher_intro} برای جلسه آزمایشی رایگان ۴۰ دقیقه‌ای {child} دو وقت آزاد: ۱) [روز/ساعت ۱] ۲) [روز/ساعت ۲]. به همین ایمیل پاسخ دهید یا در واتس‌اپ پیام بدهید: https://wa.me/34614494311',
+    turkish: 'Merhaba {parent}, formdaki WhatsApp numarasına ulaşamadık.{teacher_intro} {child} için ücretsiz 40 dakikalık deneme dersi için iki uygun zaman: 1) [Gün/Saat 1] 2) [Gün/Saat 2]. Bu e-postayı yanıtlayabilir veya WhatsApp’tan yazabilirsiniz: https://wa.me/34614494311'
+  },
+  follow_up_contact: {
+    english: 'Hello {parent}, following up gently about {child}\'s free 40-minute Qur\'an trial lesson. Reply to this email or message us on WhatsApp (https://wa.me/34614494311) if you would like two suggested times.',
+    persian: 'سلام {parent} عزیز، پیگیر جلسه آزمایشی رایگان ۴۰ دقیقه‌ای {child} هستیم. به همین ایمیل پاسخ دهید یا در واتس‌اپ پیام بدهید: https://wa.me/34614494311',
+    turkish: 'Merhaba {parent}, {child} için ücretsiz 40 dakikalık Kur’an deneme dersi hakkında nazikçe hatırlatma yapmak istedik. Bu e-postayı yanıtlayabilir veya WhatsApp’tan yazabilirsiniz: https://wa.me/34614494311'
+  },
+  trial_reminder: {
+    english: 'Hello {parent}, looking forward to {child}\'s free 40-minute trial{with_teacher}{trial_on} on Zoom or Google Meet. Reply here or on WhatsApp (https://wa.me/34614494311) if you need help joining.',
+    persian: 'سلام {parent} عزیز، منتظر جلسه آزمایشی ۴۰ دقیقه‌ای {child}{with_teacher}{trial_on} در Zoom یا Google Meet هستیم. در صورت نیاز به راهنمایی پاسخ دهید یا در واتس‌اپ پیام بدهید: https://wa.me/34614494311',
+    turkish: 'Merhaba {parent}, {child} için{with_teacher} ücretsiz 40 dakikalık deneme dersini{trial_on} Zoom veya Google Meet’te bekliyoruz. Destek gerekirse yanıtlayın veya WhatsApp’tan yazın: https://wa.me/34614494311'
+  },
+  post_trial_offer: {
+    english: 'Hello {parent}, thank you for joining {child}\'s free trial{with_teacher} at Tarteel House. Packages (valid 1 year, no monthly subscription): Starter 6 (€120), Steady 12 (€220, up to 4 make-ups), Committed 25 (€400, up to 4 make-ups) — https://www.tarteelhouse.com/pricing/. Reply here or on WhatsApp: https://wa.me/34614494311',
+    persian: 'سلام {parent} عزیز، از حضور {child} در جلسه آزمایشی{with_teacher} سپاسگزاریم. بسته‌ها (اعتبار یک سال): Starter (۶ جلسه، ۱۲۰ یورو)، Steady (۱۲ جلسه، ۲۲۰ یورو)، Committed (۲۵ جلسه، ۴۰۰ یورو): https://www.tarteelhouse.com/fa/#hazineha پاسخ دهید یا در واتس‌اپ پیام بدهید: https://wa.me/34614494311',
+    turkish: 'Merhaba {parent}, {child} için{with_teacher} ücretsiz deneme dersimize katıldığınız için teşekkür ederiz. Paketlerimiz (1 yıl geçerli): Starter (6 ders, 120 €), Steady (12 ders, 220 €), Committed (25 ders, 400 €) — https://www.tarteelhouse.com/tr/#ucretler. Bu e-postayı yanıtlayabilir veya WhatsApp’tan yazabilirsiniz: https://wa.me/34614494311'
+  },
+  post_trial_checkin: {
+    english: 'Hello {parent}, checking in gently after {child}\'s free trial{with_teacher} at Tarteel House. Honest feedback is always welcome, or reply here / on WhatsApp (https://wa.me/34614494311) if you have any questions.',
+    persian: 'سلام {parent} عزیز، پس از جلسه آزمایشی {child}{with_teacher} احوالپرسی کوتاهی می‌کنیم. هر بازخورد یا پرسشی دارید به همین ایمیل پاسخ دهید یا در واتس‌اپ پیام بدهید: https://wa.me/34614494311',
+    turkish: 'Merhaba {parent}, {child} için{with_teacher} ücretsiz deneme dersinden sonra kısaca halinizi sormak istedik. Sorunuz veya geri bildiriminiz olursa yanıtlayabilir ya da WhatsApp’tan yazabilirsiniz: https://wa.me/34614494311'
   }
 };
 
@@ -330,6 +377,36 @@ function cleanWhatsappPlaceholder_(value) {
     .trim();
 }
 
+function formatWhatsappTeacherIntro_(teacherRaw, child, langKey) {
+  const teacher = cleanWhatsappPlaceholder_(teacherRaw);
+  if (!teacher) return '';
+  if (langKey === 'persian') {
+    return child ? (' معلم ' + teacher + ' را برای ' + child + ' در نظر گرفته‌ایم.') : (' معلم ' + teacher + ' را در نظر گرفته‌ایم.');
+  }
+  if (langKey === 'turkish') {
+    return child ? (' ' + child + ' için ' + teacher + ' hocamızı planladık.') : (' ' + teacher + ' hocamızı planladık.');
+  }
+  return child ? (' We have matched ' + child + ' with Teacher ' + teacher + '.') : (' We have matched your child with Teacher ' + teacher + '.');
+}
+
+function formatWhatsappWithTeacher_(teacherRaw, langKey) {
+  const teacher = cleanWhatsappPlaceholder_(teacherRaw);
+  if (!teacher) return '';
+  if (langKey === 'persian') return ' با معلم ' + teacher;
+  if (langKey === 'turkish') return ' ' + teacher + ' hocamızla';
+  return ' with Teacher ' + teacher;
+}
+
+function safeFallbackEmail_(value) {
+  const email = String(value == null ? '' : value)
+    .trim()
+    .replace(/^'(?=[=+\-@'])/, '');
+  if (!email || !isValidEmail_(email)) return '';
+  // Reject mailto query, multi-recipient, or Sheet HYPERLINK-breaking characters.
+  if (/[\s?&#"<>\\,;:]/.test(email)) return '';
+  return email;
+}
+
 function stageKeyForCrmStatus_(status) {
   const normalized = typeof normalizeCrmStatus_ === 'function'
     ? normalizeCrmStatus_(status)
@@ -337,15 +414,34 @@ function stageKeyForCrmStatus_(status) {
   if (normalized === 'New Lead') return 'first_contact';
   if (normalized === 'Contacted') return 'follow_up_contact';
   if (normalized === 'Trial Scheduled') return 'trial_reminder';
-  if (normalized === 'Trial Completed' || normalized === 'Follow-up Required') return 'post_trial_offer';
+  if (normalized === 'Trial Completed') return 'post_trial_offer';
+  if (normalized === 'Follow-up Required') return 'post_trial_checkin';
   return '';
+}
+
+function interpolateStageTemplate_(template, saved, langKey) {
+  const parent = cleanWhatsappPlaceholder_(saved.parent_name);
+  const child = cleanWhatsappPlaceholder_(saved.child_name);
+  const schedule = formatPreferredSchedule_(saved.preferred_days, saved.preferred_time, langKey);
+  const scheduleOrWeek = schedule
+    ? (langKey === 'turkish' ? schedule + ' için' : schedule)
+    : WHATSAPP_FALLBACK_WEEK[langKey];
+  const trialOn = formatWhatsappTrialDate_(saved.trial_date, langKey);
+  const teacherIntro = formatWhatsappTeacherIntro_(saved.assigned_teacher, child, langKey);
+  const withTeacher = formatWhatsappWithTeacher_(saved.assigned_teacher, langKey);
+  return template
+    .split('{parent}').join(parent)
+    .split('{child}').join(child)
+    .split('{schedule}').join(schedule)
+    .split('{schedule_or_week}').join(scheduleOrWeek)
+    .split('{trial_on}').join(trialOn)
+    .split('{teacher_intro}').join(teacherIntro)
+    .split('{with_teacher}').join(withTeacher);
 }
 
 function whatsappStageDraft_(stageKey, saved) {
   if (!saved) return '';
   const langKey = whatsappLanguageKey_(saved.session_language);
-  const parent = cleanWhatsappPlaceholder_(saved.parent_name);
-  const child = cleanWhatsappPlaceholder_(saved.child_name);
   const schedule = formatPreferredSchedule_(saved.preferred_days, saved.preferred_time, langKey);
   let template = '';
   if (stageKey === 'first_contact') {
@@ -355,16 +451,20 @@ function whatsappStageDraft_(stageKey, saved) {
   } else {
     return '';
   }
-  const scheduleOrWeek = schedule
-    ? (langKey === 'turkish' ? schedule + ' için' : schedule)
-    : WHATSAPP_FALLBACK_WEEK[langKey];
-  const trialOn = formatWhatsappTrialDate_(saved.trial_date, langKey);
-  return template
-    .split('{parent}').join(parent)
-    .split('{child}').join(child)
-    .split('{schedule}').join(schedule)
-    .split('{schedule_or_week}').join(scheduleOrWeek)
-    .split('{trial_on}').join(trialOn);
+  return interpolateStageTemplate_(template, saved, langKey);
+}
+
+function emailFallbackLink_(stageKey, saved) {
+  if (!saved || !Object.prototype.hasOwnProperty.call(EMAIL_FALLBACK_COPY, stageKey)) return '';
+  const email = safeFallbackEmail_(saved.email);
+  if (!email) return '';
+  const langKey = whatsappLanguageKey_(saved.session_language);
+  const template = EMAIL_FALLBACK_COPY[stageKey][langKey] || EMAIL_FALLBACK_COPY[stageKey].english;
+  const child = cleanWhatsappPlaceholder_(saved.child_name) || EMAIL_FALLBACK_CHILD_DEFAULT[langKey];
+  const subject = (EMAIL_FALLBACK_SUBJECTS[langKey] || EMAIL_FALLBACK_SUBJECTS.english)
+    .split('{child}').join(child);
+  const body = interpolateStageTemplate_(template, saved, langKey);
+  return 'mailto:' + email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
 }
 
 function whatsappStageLink_(stageKey, saved) {

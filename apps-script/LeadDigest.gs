@@ -15,7 +15,7 @@ const DAILY_DIGEST_POLICY = {
   enabledProperty: 'TH_DAILY_DIGEST_ENABLED',
   lastSentDateProperty: 'TH_DAILY_DIGEST_LAST_SENT_DATE',
   timezone: 'Europe/Madrid',
-  overdueContactHours: 36,
+  overdueContactHours: 12,
   capacityWarningThreshold: 2,
   minRemainingQuota: 15,
   triggerHour: 8

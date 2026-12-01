@@ -85,7 +85,7 @@ test('header duplicate detector and CRM collision guard protect backend-managed 
   assert.deepEqual(Array.from(dups[0].columns), [28, 29, 30]);
 });
 
-test('teacher capacity evaluator never invents slots when unconfigured and flags bottlenecks when configured', () => {
+test('teacher capacity evaluator never invents slots when unconfigured or active counts are blank, and flags bottlenecks when confirmed', () => {
   const view = appFixture();
   const unconfigured = view.context.evaluateTeacherCapacity_([
     { teacher_name: 'Sadiah Hamid', teaching_languages: 'English, Arabic, Turkish, Persian', weekly_slot_capacity: '', active_weekly_lessons: '' },
@@ -93,25 +93,47 @@ test('teacher capacity evaluator never invents slots when unconfigured and flags
   assert.equal(unconfigured.configured, false);
   assert.match(unconfigured.warnings[0], /not yet configured/i);
 
+  // Capacity set without active_weekly_lessons must stay explicitly unconfirmed (never treated as 0 active).
+  const blankActive = view.context.evaluateTeacherCapacity_([
+    { teacher_name: 'Sadiah Hamid', teaching_languages: 'English, Arabic, Turkish, Persian', weekly_slot_capacity: 30, active_weekly_lessons: '' },
+  ], 2);
+  assert.equal(blankActive.configured, false);
+  assert.equal(blankActive.unconfirmedActiveCount, 1);
+  assert.equal(blankActive.teachers[0].weekly_slot_capacity, 30);
+  assert.equal(blankActive.teachers[0].active_weekly_lessons, null);
+  assert.equal(blankActive.teachers[0].remaining_weekly_slots, null);
+  assert.match(blankActive.warnings[0], /active weekly lesson counts are unconfirmed/i);
+
+  // Explicit 0 active lessons IS a confirmed count.
+  const zeroActive = view.context.evaluateTeacherCapacity_([
+    { teacher_name: 'Foruhar Rahmani', teaching_languages: 'Persian, English', weekly_slot_capacity: 30, active_weekly_lessons: 0 },
+  ], 2);
+  assert.equal(zeroActive.configured, true);
+  assert.equal(zeroActive.teachers[0].active_weekly_lessons, 0);
+  assert.equal(zeroActive.teachers[0].remaining_weekly_slots, 30);
+
   const configured = view.context.evaluateTeacherCapacity_([
     { teacher_name: 'Sadiah Hamid', teaching_languages: 'English, Arabic, Turkish, Persian', weekly_slot_capacity: 12, active_weekly_lessons: 11, accepting_trials: 'Limited', open_trial_slots_this_week: 1 },
     { teacher_name: 'Foruhar Rahmani', teaching_languages: 'Persian, English', weekly_slot_capacity: 10, active_weekly_lessons: 4, accepting_trials: 'Yes', open_trial_slots_this_week: 3 },
+    { teacher_name: 'Farkhonda Jami', teaching_languages: 'Turkish, Persian', weekly_slot_capacity: 30, active_weekly_lessons: '' },
   ], 2);
   assert.equal(configured.configured, true);
+  assert.equal(configured.unconfirmedActiveCount, 1);
   assert.equal(configured.languages.Arabic.remainingSlots, 1);
   assert.equal(configured.languages.English.remainingSlots, 7);
   assert.ok(configured.warnings.some(w => /Arabic bottleneck: only 1 weekly slot/i.test(w)));
   assert.ok(configured.warnings.some(w => /Sadiah Hamid: 1 weekly slot/i.test(w)));
+  assert.ok(configured.warnings.some(w => /Farkhonda Jami: active_weekly_lessons is unconfirmed/i.test(w)));
 });
 
 test('daily digest excludes Test/Internal rows, scrubs all parent/child PII, and computes accurate counts', () => {
   const now = Date.parse('2026-11-30T08:00:00Z');
   const view = appFixture({ now });
   const rows = [
-    // Row 2: Overdue genuine lead (>36h old, legacy 'New lead' casing)
+    // Row 2: Overdue genuine lead (>12h old, legacy 'New lead' casing)
     makeRow({ timestamp: '2026-11-28T10:00:00Z', status: 'New lead', session_language: 'english', country: 'Germany', heard_about: 'ai-assistant' }),
-    // Row 3: Fresh inquiry (<24h old)
-    makeRow({ timestamp: '2026-11-29T20:00:00Z', status: 'New Lead', session_language: 'Persian', country: 'Sweden', heard_about: 'search-engine', child_age: '6' }),
+    // Row 3: Fresh inquiry (<12h old)
+    makeRow({ timestamp: '2026-11-30T02:00:00Z', status: 'New Lead', session_language: 'Persian', country: 'Sweden', heard_about: 'search-engine', child_age: '6' }),
     // Row 4: Scheduled trial
     makeRow({ timestamp: '2026-11-20T10:00:00Z', status: 'Trial Scheduled', assigned_teacher: 'Sadiah Hamid', trial_date: '2026-12-02', session_language: 'arabic', country: 'France' }),
     // Row 5: Completed trial awaiting follow-up
@@ -376,4 +398,49 @@ test('daily digest surfaces past-due trials, due Contacted follow-ups, and scrub
   assert.match(digest.body, /Row 2 \| Contacted \| Follow-up: 2026-11-30/);
   assert.match(digest.body, /Lost reasons recorded:.*Schedule \/ time zone: 1/);
   assert.doesNotMatch(digest.body, /John Doe|555-9999/);
+});
+
+test('FollowUpQueue separates 48h post-trial check-in, uses mailto fallback for invalid WhatsApp, and enforces 12h internal overdue threshold', () => {
+  const now = Date.parse('2026-12-01T10:00:00Z');
+  const headersWithLost = [...BASE_HEADERS, 'lost_reason'];
+  const toRow = overrides => {
+    const base = makeRow(overrides);
+    base.push(overrides.lost_reason ?? '');
+    return base;
+  };
+  const rows = [
+    // Row 2: New Lead 14h old with invalid local WhatsApp + valid email -> Rank 1 OVERDUE + mailto fallback
+    toRow({ timestamp: '2026-11-30T20:00:00Z', status: 'New Lead', parent_name: 'Malformed Phone Parent', child_name: 'Zayd', whatsapp: '0170123456', email: 'zayd.parent@example.org', assigned_teacher: 'Foruhar Rahmani' }),
+    // Row 3: Follow-up Required due today -> Rank 2 POST-TRIAL CHECK-IN DUE (gentle 48h check-in, NOT sales pitch repeat)
+    toRow({ timestamp: '2026-11-27T10:00:00Z', status: 'Follow-up Required', follow_up_date: '2026-12-01', parent_name: 'Quiet Parent', child_name: 'Maryam', assigned_teacher: 'Sadiah Hamid', session_language: 'english', whatsapp: '+491709999999' }),
+    // Row 4: Fresh New Lead 6h old with invalid WhatsApp AND unsafe email -> Rank 2 NEW LEAD + safe plain text
+    toRow({ timestamp: '2026-12-01T04:00:00Z', status: 'New Lead', parent_name: 'No Contact Parent', child_name: 'Ali', whatsapp: 'bad', email: 'bad?bcc=evil@x.test@example.org' }),
+  ];
+
+  const view = appFixture({ now, initialHeaders: headersWithLost, initialRows: rows });
+  const queueItems = view.context.buildFollowUpQueueRows_(headersWithLost, rows, now);
+  assert.equal(queueItems.length, 3);
+
+  // Row 2: 14h old is >= 12h overdue threshold -> Rank 1 with safe mailto fallback
+  assert.equal(queueItems[0].rowNumber, 2);
+  assert.match(queueItems[0].values[0], /^1 - OVERDUE FIRST CONTACT/);
+  assert.match(queueItems[0].values[11], /\[Invalid WhatsApp — email fallback\]/);
+  assert.match(queueItems[0].values[12], /^=HYPERLINK\("mailto:zayd\.parent@example\.org\?subject=.*&body=.*","Email Fallback \(Send First Reply\)"\)$/);
+
+  // Row 3: Follow-up Required -> Rank 2 POST-TRIAL CHECK-IN DUE using post_trial_checkin copy
+  assert.equal(queueItems[1].rowNumber, 3);
+  assert.match(queueItems[1].values[0], /^2 - POST-TRIAL CHECK-IN DUE/);
+  assert.match(queueItems[1].values[12], /^=HYPERLINK\("https:\/\/wa\.me\/491709999999\?text=.*honest%20feedback.*","Send 48h Check-In"\)$/i);
+  assert.doesNotMatch(queueItems[1].values[12], /Starter|Committed/i);
+
+  // Row 4: 6h old is < 12h -> NOT overdue; unsafe email never produces a HYPERLINK formula
+  assert.equal(queueItems[2].rowNumber, 4);
+  assert.match(queueItems[2].values[0], /^2 - NEW LEAD/);
+  assert.equal(queueItems[2].values[12], '(no valid WhatsApp or email)');
+
+  // Direct protocol guard check on formatContactHyperlinkFormula_
+  assert.equal(view.context.formatContactHyperlinkFormula_('javascript:alert(1)', 'Evil'), '');
+  assert.equal(view.context.formatContactHyperlinkFormula_('https://evil.test/', 'Evil'), '');
+  assert.equal(view.context.formatContactHyperlinkFormula_('mailto:a@b.com\nBcc:x@y.com', 'Evil'), '');
+  assert.match(view.context.formatContactHyperlinkFormula_('mailto:a@b.com?subject=Hi', 'Email'), /^=HYPERLINK\("mailto:a@b\.com\?subject=Hi","Email"\)$/);
 });

@@ -401,22 +401,29 @@ test('stage-aware WhatsApp follow-up drafts match approved commercial facts acro
     preferred_days: 'sat,sun',
     preferred_time: 'evening',
     trial_date: '2026-12-03',
+    assigned_teacher: 'Sadiah Hamid',
   };
   const stageChecks = {
     english: {
+      first_contact: [/Hello Amina Rahman/, /Teacher Sadiah Hamid/, /Sat, Sun \(evenings\)/, /1\) \[Day\/Time 1\] 2\) \[Day\/Time 2\]/],
       follow_up_contact: [/Hello Amina Rahman/, /Sat, Sun \(evenings\)/, /free 40-minute/],
-      trial_reminder: [/Hello Amina Rahman/, /2026-12-03/, /Zoom or Google Meet/],
-      post_trial_offer: [/Starter \(6 lessons, €120\)/, /Steady \(12 lessons, €220/, /Committed \(25 lessons, €400/, /one year/],
+      trial_reminder: [/Hello Amina Rahman/, /with Teacher Sadiah Hamid/, /2026-12-03/, /Zoom or Google Meet/],
+      post_trial_offer: [/with Teacher Sadiah Hamid/, /Starter \(6 lessons, €120\)/, /Steady \(12 lessons, €220/, /Committed \(25 lessons, €400/, /one year/, /https:\/\/www\.tarteelhouse\.com\/pricing\//],
+      post_trial_checkin: [/Hello Amina Rahman/, /with Teacher Sadiah Hamid/, /honest feedback/],
     },
     persian: {
+      first_contact: [/سلام Amina Rahman عزیز/, /معلم Sadiah Hamid/, /شنبه، یک‌شنبه \(عصر \/ شب\)/, /۱\) \[روز\/ساعت ۱\] ۲\) \[روز\/ساعت ۲\]/],
       follow_up_contact: [/سلام Amina Rahman عزیز/, /شنبه، یک‌شنبه \(عصر \/ شب\)/, /۴۰ دقیقه‌ای/],
-      trial_reminder: [/سلام Amina Rahman عزیز/, /2026-12-03/, /Zoom یا Google Meet/],
-      post_trial_offer: [/Starter \(۶ جلسه، ۱۲۰ یورو\)/, /Steady \(۱۲ جلسه، ۲۲۰ یورو/, /Committed \(۲۵ جلسه، ۴۰۰ یورو/, /یک سال/],
+      trial_reminder: [/سلام Amina Rahman عزیز/, /با معلم Sadiah Hamid/, /2026-12-03/, /Zoom یا Google Meet/],
+      post_trial_offer: [/با معلم Sadiah Hamid/, /Starter \(۶ جلسه، ۱۲۰ یورو\)/, /Steady \(۱۲ جلسه، ۲۲۰ یورو/, /Committed \(۲۵ جلسه، ۴۰۰ یورو/, /یک سال/, /https:\/\/www\.tarteelhouse\.com\/fa\/#hazineha/],
+      post_trial_checkin: [/سلام Amina Rahman عزیز/, /با معلم Sadiah Hamid/, /بازخورد صادقانه/],
     },
     turkish: {
+      first_contact: [/Merhaba Amina Rahman/, /Sadiah Hamid hocamızı/, /Cmt, Paz \(akşamları\)/, /1\) \[Gün\/Saat 1\] 2\) \[Gün\/Saat 2\]/],
       follow_up_contact: [/Merhaba Amina Rahman/, /Cmt, Paz \(akşamları\)/, /40 dakikalık/],
-      trial_reminder: [/Merhaba Amina Rahman/, /2026-12-03/, /Zoom veya Google Meet/],
-      post_trial_offer: [/Starter \(6 ders, 120 €\)/, /Steady \(12 ders, 220 €/, /Committed \(25 ders, 400 €/, /bir yıl/],
+      trial_reminder: [/Merhaba Amina Rahman/, /Sadiah Hamid hocamızla/, /2026-12-03/, /Zoom veya Google Meet/],
+      post_trial_offer: [/Sadiah Hamid hocamızla/, /Starter \(6 ders, 120 €\)/, /Steady \(12 ders, 220 €/, /Committed \(25 ders, 400 €/, /bir yıl/, /https:\/\/www\.tarteelhouse\.com\/tr\/#ucretler/],
+      post_trial_checkin: [/Merhaba Amina Rahman/, /Sadiah Hamid hocamızla/, /samimi bir geri bildirim/],
     },
   };
   for (const [language, stages] of Object.entries(stageChecks)) {
@@ -431,6 +438,71 @@ test('stage-aware WhatsApp follow-up drafts match approved commercial facts acro
         assert.match(draft, pattern, `${language}:${stageKey} -> ${draft}`);
       }
       assert.doesNotMatch(draft, /stripe|paypal|iban|discount|guarantee|indirim|تخفیف/i, `${language}:${stageKey}`);
+      assert.doesNotMatch(draft, /  /, `${language}:${stageKey} has no double spaces`);
     }
+  }
+
+  // Omitting assigned_teacher leaves clean grammar with zero double spaces or stray placeholders.
+  const withoutTeacher = { ...saved, assigned_teacher: '' };
+  for (const language of ['english', 'persian', 'turkish']) {
+    for (const stageKey of ['first_contact', 'trial_reminder', 'post_trial_offer', 'post_trial_checkin']) {
+      const draft = vm.runInNewContext(
+        `whatsappStageDraft_(${JSON.stringify(stageKey)}, ${JSON.stringify({ ...withoutTeacher, session_language: language })})`,
+        context
+      );
+      assert.doesNotMatch(draft, /\{|\}|  |with Teacher|hocamızla|hocamızı|با معلم/);
+    }
+  }
+  assert.equal(vm.runInNewContext('stageKeyForCrmStatus_("Trial Completed")', context), 'post_trial_offer');
+  assert.equal(vm.runInNewContext('stageKeyForCrmStatus_("Follow-up Required")', context), 'post_trial_checkin');
+});
+
+test('emailFallbackLink_ generates safe compact mailto drafts across EN/FA/TR and blocks header/query injection', () => {
+  const { context } = liveFixture();
+  const base = {
+    parent_name: 'Amina Rahman',
+    child_name: 'Yusuf',
+    email: 'parent@example.org',
+    assigned_teacher: 'Sadiah Hamid',
+    trial_date: '2026-12-03',
+  };
+  const stages = ['first_contact', 'follow_up_contact', 'trial_reminder', 'post_trial_offer', 'post_trial_checkin'];
+  for (const language of ['english', 'persian', 'turkish']) {
+    for (const stageKey of stages) {
+      const url = vm.runInNewContext(
+        `emailFallbackLink_(${JSON.stringify(stageKey)}, ${JSON.stringify({ ...base, session_language: language })})`,
+        context
+      );
+      assert.match(url, /^mailto:parent@example\.org\?subject=.*&body=/, `${language}:${stageKey}`);
+      assert.ok(url.length < 2000, `${language}:${stageKey} compact mailto length (${url.length})`);
+      const body = decodeURIComponent(url.split('&body=')[1]);
+      assert.match(body, /https:\/\/wa\.me\/34614494311/, `${language}:${stageKey}`);
+      assert.doesNotMatch(body, /stripe|paypal|iban|discount|guarantee|indirim|تخفیف/i, `${language}:${stageKey}`);
+    }
+  }
+
+  // Sheet formula guard prefix on "+..." email is stripped cleanly before building mailto:.
+  const guardedUrl = vm.runInNewContext(
+    `emailFallbackLink_("first_contact", ${JSON.stringify({ ...base, email: "'+parent@example.org" })})`,
+    context
+  );
+  assert.match(guardedUrl, /^mailto:\+parent@example\.org\?subject=/);
+
+  for (const unsafeEmail of [
+    '',
+    'not-an-email',
+    'a?bcc=evil@attacker.test@example.com',
+    'a&body=evil@example.com',
+    'parent@example.com,evil@attacker.test',
+    'parent@example.com;evil@attacker.test',
+    'parent"@example.com',
+    'parent<x>@example.com',
+    'parent@example.com\r\nBcc:evil@attacker.test',
+  ]) {
+    const blocked = vm.runInNewContext(
+      `emailFallbackLink_("first_contact", ${JSON.stringify({ ...base, email: unsafeEmail })})`,
+      context
+    );
+    assert.equal(blocked, '', `unsafe email rejected: ${JSON.stringify(unsafeEmail)}`);
   }
 });
