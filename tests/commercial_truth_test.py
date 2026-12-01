@@ -86,6 +86,12 @@ class CommercialTruthTests(unittest.TestCase):
         for label, pattern in forbidden.items():
             self.assertIsNone(re.search(pattern, text, re.IGNORECASE), label)
 
+        public_text = "\n".join(visible_text(path) for path in PUBLIC_PAGES)
+        self.assertIsNone(
+            re.search(r"not yet configured", public_text, re.IGNORECASE),
+            "internal setup wording should not appear on public pages",
+        )
+
     def test_homepage_and_pricing_show_the_approved_packages(self):
         for path in ("index.html", "pricing/index.html"):
             self.assert_contains(
