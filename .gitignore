@@ -5,6 +5,8 @@
 !.env.sample
 /.clasp.json
 /.clasprc.json
+**/.clasp.json
+**/.clasprc.json
 /credentials.json
 /token.json
 *.key

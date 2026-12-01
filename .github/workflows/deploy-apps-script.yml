@@ -1,0 +1,148 @@
+name: Deploy Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps-script/*.gs'
+      - 'apps-script/appsscript.json'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate manifest, staging allowlist, and booking form alignment without pushing to Google'
+        required: false
+        default: false
+        type: boolean
+      description:
+        description: 'Optional custom Apps Script version description'
+        required: false
+        default: ''
+        type: string
+      allow_deployment_mismatch:
+        description: 'Allow deploying to a non-production staging deployment ID'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-apps-script-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-apps-script:
+    name: deploy-apps-script
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: scripts/apps-script-deploy/package-lock.json
+
+      - name: Run Apps Script test suite
+        run: |
+          node --test \
+            tests/apps_script_booking_test.js \
+            tests/abuse_protection_test.js \
+            tests/notification_recovery_test.js \
+            tests/parent_confirmation_test.js \
+            tests/crm_and_digest_test.js \
+            tests/apps_script_deploy_test.js
+
+      - name: Check Apps Script deployment configuration
+        id: config
+        env:
+          HAS_CLASP_RC: ${{ secrets.CLASP_RC_JSON != '' }}
+          HAS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID != '' }}
+          HAS_DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID != '' }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN_INPUT" == "true" ]]; then
+            echo "mode=dry_run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          missing=()
+          [[ "$HAS_CLASP_RC" != "true" ]] && missing+=("CLASP_RC_JSON")
+          [[ "$HAS_SCRIPT_ID" != "true" ]] && missing+=("APPS_SCRIPT_ID")
+          [[ "$HAS_DEPLOYMENT_ID" != "true" ]] && missing+=("APPS_SCRIPT_DEPLOYMENT_ID")
+
+          if [[ "${#missing[@]}" -gt 0 ]]; then
+            missing_list="${missing[*]}"
+            {
+              echo "### Apps Script auto-deploy is not configured yet"
+              echo ""
+              echo "Missing GitHub Actions repository secret(s): \`${missing_list}\`."
+              echo ""
+              echo "Run \`./scripts/apps-script-deploy/setup_github_secrets.sh\` once on your machine to authorize \`clasp\` and save the secrets, then re-run this workflow."
+            } >> "$GITHUB_STEP_SUMMARY"
+
+            if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "Error: missing required secret(s): ${missing_list}" >&2
+              exit 1
+            fi
+            echo "Skipping automatic push deploy until secrets are configured: ${missing_list}"
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "mode=deploy" >> "$GITHUB_OUTPUT"
+
+      - name: Install locked clasp CLI
+        if: steps.config.outputs.mode == 'deploy'
+        run: npm ci --prefix scripts/apps-script-deploy
+
+      - name: Validate staging and manifest (dry-run)
+        if: steps.config.outputs.mode == 'dry_run'
+        env:
+          DRY_RUN: 'true'
+          ALLOW_DEPLOYMENT_MISMATCH: ${{ inputs.allow_deployment_mismatch }}
+          DEPLOY_DESCRIPTION: ${{ inputs.description }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          RESULT="$(node scripts/apps-script-deploy/deploy.js --dry-run)"
+          echo "$RESULT"
+          {
+            echo "### Apps Script deploy dry-run passed"
+            echo ""
+            echo '```json'
+            echo "$RESULT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push Apps Script files and update existing Web App deployment
+        if: steps.config.outputs.mode == 'deploy'
+        env:
+          CLASP_RC_JSON: ${{ secrets.CLASP_RC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+          APPS_SCRIPT_DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
+          ALLOW_DEPLOYMENT_MISMATCH: ${{ inputs.allow_deployment_mismatch }}
+          DEPLOY_DESCRIPTION: ${{ inputs.description }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          RESULT="$(node scripts/apps-script-deploy/deploy.js)"
+          echo "$RESULT"
+          {
+            echo "### Apps Script deployed"
+            echo ""
+            echo '```json'
+            echo "$RESULT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
