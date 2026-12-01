@@ -4,9 +4,11 @@ The booking form at `/book-trial` is configured to post to a Google Apps Script 
 
 ## Status and scope
 
-This file documents the repository implementation, not current production health. Repository changes do not update the Apps Script deployment automatically. Use independent resources for a fork and the local QA harness for tests. A public web-app endpoint does not require making its backing Sheet public: keep the Sheet restricted to authorized staff. Verify backend compatibility before releasing a dependent frontend change.
+This file documents the repository implementation, not current production health. Automated Apps Script deployment via `.github/workflows/deploy-apps-script.yml` runs only after the owner configures its three GitHub Actions secrets; otherwise, repository changes do not update the Apps Script deployment automatically. Use independent resources for a fork and the local QA harness for tests. A public web-app endpoint does not require making its backing Sheet public: keep the Sheet restricted to authorized staff. Verify backend compatibility before releasing a dependent frontend change.
 
 ## Files
+- `appsscript.json` — canonical Web App manifest (`Europe/Madrid`, V8 runtime,
+  Stackdriver logging, `executeAs: USER_DEPLOYING`, `access: ANYONE_ANONYMOUS`).
 - `Code.gs` — booking validation, persistence and response handling.
 - `AbuseProtection.gs` — bounded new-request budgets and body-size guard.
 - `NotificationRecovery.gs` — notification queue, worker and owner helpers.
@@ -21,9 +23,32 @@ This file documents the repository implementation, not current production health
   `08:00 Europe/Madrid` trigger helpers.
 
 All files in this directory belong to the same Apps Script project. This directory is
-the source of truth; copy every `.gs` file when updating the deployment.
+the source of truth.
 
-## Setup reference (live deployment status must be confirmed)
+## Automated deployment via GitHub Actions (recommended)
+
+`.github/workflows/deploy-apps-script.yml` automatically runs the Apps Script test
+suite, pushes the 6 `.gs` files + `appsscript.json` via locked `@google/clasp`,
+creates a new immutable version, and updates the **existing** Web App deployment
+in place (preserving the live `/exec` URL) whenever `apps-script/*.gs` or
+`apps-script/appsscript.json` changes on `main` (or on manual `workflow_dispatch`).
+
+### One-time owner setup (~2 minutes)
+Run the helper script on your Mac/Linux machine (requires Node 20+ and `gh auth login`):
+
+```sh
+./scripts/apps-script-deploy/setup_github_secrets.sh
+```
+
+The script guides you to:
+1. Enable **Google Apps Script API** at `https://script.google.com/home/usersettings`.
+2. Sign in once with `clasp login` using the owner account (`hello@tarteelhouse.com`).
+3. Paste your Apps Script **Script ID** (Sheet → Extensions → Apps Script → Project Settings → Script ID), which the script verifies owns the live Web App Deployment ID extracted from `/book-trial/`.
+4. Store three encrypted GitHub Actions repository secrets (`CLASP_RC_JSON`, `APPS_SCRIPT_ID`, `APPS_SCRIPT_DEPLOYMENT_ID`) — never committed to Git — and optionally trigger the first deployment immediately.
+
+If those secrets are not yet configured, pushes to `main` skip the deploy step cleanly while keeping CI green. You can also test staging/manifest validation anytime with `workflow_dispatch` (`dry_run: true`).
+
+## Manual setup / fallback reference (live deployment status must be confirmed)
 1. Open the booking Google Sheet.
 2. Extensions → Apps Script.
 3. Copy all six `.gs` files into matching files in the editor.
@@ -33,7 +58,7 @@ the source of truth; copy every `.gs` file when updating the deployment.
 5. Copy the deployed `/exec` URL into the `action` attribute of the form in
    `/book-trial`.
 
-## Updating the script
+## Updating the script manually
 1. Edit the appropriate `apps-script/*.gs` files in this repo.
 2. Copy all six current `.gs` files into the bound Apps Script editor. A file that
    does not exist there yet is added with **+ → Script** and named exactly as

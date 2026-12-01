@@ -1,0 +1,9 @@
+{
+  "name": "tarteel-house-apps-script-deploy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Locked Google Apps Script deployment CLI (@google/clasp) for Tarteel House CI/CD.",
+  "dependencies": {
+    "@google/clasp": "3.4.1"
+  }
+}
