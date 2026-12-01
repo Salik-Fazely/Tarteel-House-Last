@@ -12,6 +12,7 @@ const PAGES = [
   '/fa/',
   '/teachers/',
   '/book-trial/',
+  '/success/',
   '/noorani-qaida-classes-for-kids/',
   '/tajweed-classes-for-kids/',
   '/quran-memorization-for-kids/',

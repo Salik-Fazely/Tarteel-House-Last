@@ -31,11 +31,24 @@ const CRM_PACKAGES = [
   'Committed (25)'
 ];
 
+const CRM_LOST_REASONS = [
+  'No reply after contact',
+  'No reply after trial',
+  'Schedule / time zone',
+  'Price / budget',
+  'Language not offered',
+  'Trial no-show',
+  'Age outside 5-16',
+  'Chose another option',
+  'Other'
+];
+
 const CRM_EXTRA_HEADERS = [
   'trial_date',
   'package_selected',
   'enrolled_date',
-  'lead_source_override'
+  'lead_source_override',
+  'lost_reason'
 ];
 
 const CRM_ACCEPTING_TRIALS_VALUES = [
@@ -47,6 +60,7 @@ const CRM_ACCEPTING_TRIALS_VALUES = [
 
 const CAPACITY_SHEET_NAME = 'TeacherCapacity';
 const PIPELINE_SHEET_NAME = 'PipelineSummary';
+const FOLLOW_UP_QUEUE_SHEET_NAME = 'FollowUpQueue';
 
 const CAPACITY_HEADERS = [
   'teacher_name',
@@ -57,6 +71,22 @@ const CAPACITY_HEADERS = [
   'accepting_trials',
   'open_trial_slots_this_week',
   'notes'
+];
+
+const FOLLOW_UP_QUEUE_HEADERS = [
+  'priority',
+  'bookings_row',
+  'stage',
+  'parent_name',
+  'child_name',
+  'language',
+  'country',
+  'preferred_schedule',
+  'assigned_teacher',
+  'trial_date',
+  'follow_up_date',
+  'recommended_action',
+  'whatsapp_draft_link'
 ];
 
 const LEGACY_STATUS_ALIASES = {
@@ -298,14 +328,16 @@ function auditBookingsSheetMigration(targetSpreadsheetId) {
     missingBackendHeaders: missingBackendHeaders,
     missingCrmHeaders: missingCrmHeaders,
     hasTeacherCapacityTab: Boolean(spreadsheet.getSheetByName(CAPACITY_SHEET_NAME)),
-    hasPipelineSummaryTab: Boolean(spreadsheet.getSheetByName(PIPELINE_SHEET_NAME))
+    hasPipelineSummaryTab: Boolean(spreadsheet.getSheetByName(PIPELINE_SHEET_NAME)),
+    hasFollowUpQueueTab: Boolean(spreadsheet.getSheetByName(FOLLOW_UP_QUEUE_SHEET_NAME))
   };
   console.log(JSON.stringify(report, null, 2));
   return report;
 }
 
 /**
- * Explicit owner-approved setup for the Lightweight CRM & Teacher Capacity tabs.
+ * Explicit owner-approved setup for the Lightweight CRM, Teacher Capacity,
+ * Pipeline Summary, and Follow-Up Queue tabs.
  * Additive, reversible, and idempotent: preserves every existing booking row,
  * never overwrites backend-managed columns, and refuses to run if duplicate
  * headers exist on the Bookings tab.
@@ -351,8 +383,14 @@ function setupCrmAndCapacitySheets(targetSpreadsheetId) {
     applyBookingsCrmValidation_(bookings, updatedHeaders);
     applyBookingsConditionalFormatting_(bookings, updatedHeaders);
 
+    const bLastRow = bookings.getLastRow();
+    const bookingRows = bLastRow > 1
+      ? bookings.getRange(2, 1, bLastRow - 1, updatedHeaders.length).getValues()
+      : [];
+
     const capacitySheet = ensureTeacherCapacityTab_(spreadsheet);
     const pipelineSheet = ensurePipelineSummaryTab_(spreadsheet, updatedHeaders);
+    const queueSheet = ensureFollowUpQueueTab_(spreadsheet, updatedHeaders, bookingRows, Date.now());
     SpreadsheetApp.flush();
 
     const result = {
@@ -360,7 +398,10 @@ function setupCrmAndCapacitySheets(targetSpreadsheetId) {
       addedHeaders: missingHeaders,
       teacherCapacityCreated: capacitySheet.created,
       pipelineSummaryCreated: pipelineSheet.created,
-      idempotentNoOp: missingHeaders.length === 0 && !capacitySheet.created && !pipelineSheet.created
+      followUpQueueCreated: queueSheet.created,
+      activeFollowUpCount: queueSheet.activeLeadCount,
+      idempotentNoOp: missingHeaders.length === 0 && !capacitySheet.created &&
+        !pipelineSheet.created && !queueSheet.created
     };
     console.log(JSON.stringify(result, null, 2));
     return result;
@@ -456,6 +497,7 @@ function testMigrationOnStaging() {
     postHeaderCount: postAudit.headerCount,
     hasTeacherCapacityTab: postAudit.hasTeacherCapacityTab,
     hasPipelineSummaryTab: postAudit.hasPipelineSummaryTab,
+    hasFollowUpQueueTab: postAudit.hasFollowUpQueueTab,
     digestSubject: digestPreview.subject,
     digestGenuineCount: digestPreview.metrics.genuineCount,
     digestTestCount: digestPreview.metrics.testOrInternalCount
@@ -470,7 +512,8 @@ function applyBookingsCrmValidation_(sheet, headers) {
   const rules = [
     { header: 'status', values: CRM_STATUS_VALUES },
     { header: 'assigned_teacher', values: CRM_TEACHERS.map(function (t) { return t.name; }) },
-    { header: 'package_selected', values: CRM_PACKAGES }
+    { header: 'package_selected', values: CRM_PACKAGES },
+    { header: 'lost_reason', values: CRM_LOST_REASONS }
   ];
   rules.forEach(function (spec) {
     const colIndex = headers.indexOf(spec.header) + 1;
@@ -581,6 +624,7 @@ function ensurePipelineSummaryTab_(spreadsheet, bookingHeaders) {
   const langCol = columnLetter_(bookingHeaders.indexOf('session_language') + 1);
   const heardCol = columnLetter_(bookingHeaders.indexOf('heard_about') + 1);
   const pkgCol = columnLetter_(bookingHeaders.indexOf('package_selected') + 1);
+  const lostReasonIndex = bookingHeaders.indexOf('lost_reason') + 1;
   const b = CONFIG.SHEET_NAME;
   const nonEmpty = b + '!' + tsCol + '2:' + tsCol + ',"<>"';
   const notTest = b + '!' + statusCol + '2:' + statusCol + ',"<>Test / Internal"';
@@ -623,10 +667,230 @@ function ensurePipelineSummaryTab_(spreadsheet, bookingHeaders) {
     ['Committed (25)', '=COUNTIF(' + b + '!' + pkgCol + '2:' + pkgCol + ',"Committed (25)")']
   ];
 
+  const boldRows = [1, 12, 17, 23, 32];
+  if (lostReasonIndex > 0) {
+    const lostCol = columnLetter_(lostReasonIndex);
+    summaryRows.push(['', '']);
+    boldRows.push(summaryRows.length + 1);
+    summaryRows.push(['Lost Reasons (Genuine Leads)', 'Count']);
+    CRM_LOST_REASONS.forEach(function (reason) {
+      summaryRows.push([
+        reason,
+        '=COUNTIFS(' + nonEmpty + ',' + b + '!' + lostCol + '2:' + lostCol + ',"' + reason + '",' + notTest + ')'
+      ]);
+    });
+  }
+
   sheet.getRange(1, 1, summaryRows.length, 2).setValues(summaryRows);
-  [1, 12, 17, 23, 32].forEach(function (headerRow) {
+  boldRows.forEach(function (headerRow) {
     sheet.getRange(headerRow, 1, 1, 2).setFontWeight('bold');
   });
   sheet.setFrozenRows(1);
   return { sheet: sheet, created: true };
+}
+
+function formatWhatsappHyperlinkFormula_(url, label) {
+  const safeUrl = String(url == null ? '' : url).trim();
+  if (safeUrl.indexOf('https://wa.me/') !== 0) return '';
+  const escapedUrl = safeUrl.replace(/"/g, '%22');
+  const escapedLabel = String(label || 'Open WhatsApp Draft').replace(/"/g, '""');
+  return '=HYPERLINK("' + escapedUrl + '","' + escapedLabel + '")';
+}
+
+/**
+ * Pure Follow-Up Queue row builder. Excludes Test / Internal, Enrolled, and Lost
+ * leads, sorts active genuine leads by urgency, and attaches a stage- and
+ * language-matched one-tap WhatsApp draft link. Guards all visitor text with
+ * literalSheetValue_() so untrusted values cannot become Sheet formulas.
+ */
+function buildFollowUpQueueRows_(bookingHeaders, bookingRows, nowMs) {
+  const now = typeof nowMs === 'number' ? nowMs : Date.now();
+  const todayStr = formatMadridDate_(now);
+  const items = [];
+
+  (bookingRows || []).forEach(function (rawValues, index) {
+    const rowNumber = index + 2;
+    const hasContent = rawValues.some(function (cell) {
+      return String(cell == null ? '' : cell).trim() !== '';
+    });
+    if (!hasContent) return;
+
+    const record = rowToObject_(bookingHeaders, rawValues);
+    if (isTestOrInternalRow_(record)) return;
+
+    const status = normalizeCrmStatus_(record.status);
+    if (status === 'Enrolled' || status === 'Lost' || status === 'Test / Internal') return;
+
+    const createdAt = parseIsoOrDate_(record.timestamp);
+    const trialDate = parseIsoOrDate_(record.trial_date);
+    const followUpDate = parseIsoOrDate_(record.follow_up_date);
+    const ageHours = createdAt ? Math.max(0, Math.floor((now - createdAt.getTime()) / 3600000)) : 0;
+    const trialStr = trialDate ? formatMadridDate_(trialDate.getTime()) : '';
+    const followUpStr = followUpDate ? formatMadridDate_(followUpDate.getTime()) : '';
+    const language = normalizeSessionLanguage_(record.session_language);
+
+    let rank = 5;
+    let priorityLabel = '5 - AWAITING REPLY';
+    let actionText = 'Check back on follow-up date';
+    let draftStage = stageKeyForCrmStatus_(status);
+    let linkLabel = 'Open WhatsApp Draft';
+
+    if (status === 'Trial Scheduled' && trialStr && trialStr < todayStr) {
+      rank = 1;
+      priorityLabel = '1 - POST-TRIAL OFFER DUE';
+      actionText = 'Trial date passed (' + trialStr + ') — update status & send Starter/Steady/Committed offer';
+      draftStage = 'post_trial_offer';
+      linkLabel = 'Send Post-Trial Offer';
+    } else if (status === 'New Lead' && ageHours >= DAILY_DIGEST_POLICY.overdueContactHours) {
+      rank = 1;
+      priorityLabel = '1 - OVERDUE FIRST CONTACT';
+      actionText = 'Waiting ' + ageHours + 'h — send first reply & propose 2 trial slots';
+      draftStage = 'first_contact';
+      linkLabel = 'Send First Reply';
+    } else if ((status === 'Trial Completed' || status === 'Follow-up Required') &&
+        (!followUpStr || followUpStr <= todayStr)) {
+      rank = 2;
+      priorityLabel = '2 - POST-TRIAL OFFER DUE';
+      actionText = 'Send trial summary & Starter/Steady/Committed package offer';
+      draftStage = 'post_trial_offer';
+      linkLabel = 'Send Package Offer';
+    } else if (status === 'New Lead') {
+      rank = 2;
+      priorityLabel = '2 - NEW LEAD';
+      actionText = 'Send first reply & propose 2 trial slots';
+      draftStage = 'first_contact';
+      linkLabel = 'Send First Reply';
+    } else if (status === 'Contacted' &&
+        ((followUpStr && followUpStr <= todayStr) || (!followUpStr && ageHours >= 72))) {
+      rank = 3;
+      priorityLabel = '3 - FOLLOW-UP DUE';
+      actionText = 'Send polite 48h follow-up to lock in a trial day and time';
+      draftStage = 'follow_up_contact';
+      linkLabel = 'Send Follow-Up';
+    } else if (status === 'Trial Scheduled') {
+      rank = 4;
+      priorityLabel = '4 - UPCOMING TRIAL';
+      actionText = 'Send Zoom / Google Meet reminder before the trial';
+      draftStage = 'trial_reminder';
+      linkLabel = 'Send Trial Reminder';
+    } else if (status === 'Trial Completed' || status === 'Follow-up Required') {
+      rank = 4;
+      priorityLabel = '4 - SCHEDULED FOLLOW-UP';
+      actionText = 'Follow up on ' + followUpStr + ' about continuing with a package';
+      draftStage = 'post_trial_offer';
+      linkLabel = 'Send Package Offer';
+    } else {
+      rank = 5;
+      priorityLabel = '5 - AWAITING REPLY';
+      actionText = followUpStr ? ('Wait until ' + followUpStr + ' or send gentle check-in') : 'Wait for reply or set follow_up_date';
+      draftStage = 'follow_up_contact';
+      linkLabel = 'Send Follow-Up';
+    }
+
+    const waUrl = draftStage ? whatsappStageLink_(draftStage, record) : '';
+    const schedule = formatPreferredSchedule_(record.preferred_days, record.preferred_time, 'english');
+
+    items.push({
+      rank: rank,
+      ageHours: ageHours,
+      rowNumber: rowNumber,
+      urgent: rank <= 3,
+      values: [
+        priorityLabel,
+        rowNumber,
+        status,
+        literalSheetValue_(cleanWhatsappPlaceholder_(record.parent_name)),
+        literalSheetValue_(cleanWhatsappPlaceholder_(record.child_name)),
+        language,
+        literalSheetValue_(String(record.country || '').trim()),
+        schedule,
+        literalSheetValue_(String(record.assigned_teacher || '').trim()),
+        trialStr,
+        followUpStr,
+        actionText,
+        waUrl ? formatWhatsappHyperlinkFormula_(waUrl, linkLabel) : '(invalid WhatsApp number)'
+      ]
+    });
+  });
+
+  items.sort(function (a, b) {
+    return a.rank - b.rank || b.ageHours - a.ageHours || a.rowNumber - b.rowNumber;
+  });
+
+  return items;
+}
+
+function ensureFollowUpQueueTab_(spreadsheet, bookingHeaders, bookingRows, nowMs) {
+  let sheet = spreadsheet.getSheetByName(FOLLOW_UP_QUEUE_SHEET_NAME);
+  const created = !sheet;
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet(FOLLOW_UP_QUEUE_SHEET_NAME);
+  }
+  const items = buildFollowUpQueueRows_(bookingHeaders, bookingRows, nowMs);
+  if (typeof sheet.clearContents === 'function') {
+    sheet.clearContents();
+  }
+  const table = [FOLLOW_UP_QUEUE_HEADERS].concat(items.map(function (item) { return item.values; }));
+  sheet.getRange(1, 1, table.length, FOLLOW_UP_QUEUE_HEADERS.length).setValues(table);
+  sheet.getRange(1, 1, 1, FOLLOW_UP_QUEUE_HEADERS.length).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  return {
+    sheet: sheet,
+    created: created,
+    activeLeadCount: items.length,
+    urgentCount: items.filter(function (item) { return item.urgent; }).length
+  };
+}
+
+/**
+ * Owner-run action to refresh the FollowUpQueue tab from current Bookings rows.
+ * Never mutates Bookings rows or affects doPost().
+ */
+function refreshFollowUpQueue(targetSpreadsheetId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const spreadsheet = SpreadsheetApp.openById(resolveWorkbookId_(targetSpreadsheetId));
+    const bookings = spreadsheet.getSheetByName(CONFIG.SHEET_NAME);
+    if (!bookings) throw new Error('Bookings tab not found: ' + CONFIG.SHEET_NAME);
+
+    const lastCol = bookings.getLastColumn();
+    const lastRow = bookings.getLastRow();
+    const bookingHeaders = lastCol > 0
+      ? bookings.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h == null ? '' : h).trim(); })
+      : [];
+    const bookingRows = lastRow > 1
+      ? bookings.getRange(2, 1, lastRow - 1, lastCol).getValues()
+      : [];
+
+    const result = ensureFollowUpQueueTab_(spreadsheet, bookingHeaders, bookingRows, Date.now());
+    SpreadsheetApp.flush();
+    const summary = {
+      created: result.created,
+      activeLeadCount: result.activeLeadCount,
+      urgentCount: result.urgentCount
+    };
+    console.log(JSON.stringify(summary, null, 2));
+    return summary;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Adds a lightweight owner-operated menu inside the bound Bookings spreadsheet.
+ * Safe no-op in web-app and non-UI test executions.
+ */
+function onOpen() {
+  if (typeof SpreadsheetApp === 'undefined' || typeof SpreadsheetApp.getUi !== 'function') return;
+  try {
+    SpreadsheetApp.getUi()
+      .createMenu('Tarteel House CRM')
+      .addItem('Refresh Follow-Up Queue', 'refreshFollowUpQueue')
+      .addItem('Preview Daily Digest (Logs Only)', 'previewDailyBusinessDigest')
+      .addItem('Audit Bookings Sheet (Read-Only)', 'auditBookingsSheetMigration')
+      .addToUi();
+  } catch (uiError) {
+    // Ignore when executed outside an interactive spreadsheet session.
+  }
 }

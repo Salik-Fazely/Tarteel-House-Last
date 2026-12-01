@@ -50,12 +50,47 @@ function appFixture({ appendError, mailError, openError, digestError, propertyEr
     'city_region', 'notes', 'consent', 'status', 'assigned_teacher', 'follow_up_date',
     'internal_notes', 'submission_id', 'notification_status', 'submission_fingerprint',
   ];
+  const extraTabs = new Map();
+  function createTabSheet() {
+    let tabRows = [];
+    let frozen = 0;
+    return {
+      get rows() { return tabRows; },
+      clearContents() { tabRows = []; },
+      getFrozenRows() { return frozen; },
+      setFrozenRows(count) { frozen = count; },
+      getLastColumn() { return tabRows.reduce((max, row) => Math.max(max, row.length), 0); },
+      getLastRow() { return tabRows.length; },
+      getRange(row = 1, column = 1, rowCount = 1, columnCount = 1) {
+        return {
+          getValue() { return this.getValues()[0][0]; },
+          getValues() {
+            return Array.from({ length: rowCount }, (_, r) =>
+              Array.from({ length: columnCount }, (_, c) => (tabRows[row - 1 + r] || [])[column - 1 + c] ?? ''));
+          },
+          setFontWeight() { return this; },
+          setDataValidation() { return this; },
+          setValues(values) {
+            values.forEach((valuesRow, r) => {
+              const targetIdx = row - 1 + r;
+              while (tabRows.length <= targetIdx) tabRows.push([]);
+              valuesRow.forEach((value, c) => {
+                tabRows[targetIdx][column - 1 + c] = value;
+              });
+            });
+            return this;
+          },
+        };
+      },
+    };
+  }
   const sheet = {
     appendRow(row) {
       if (appendError) throw appendError;
       appendedRows.push(row);
     },
     getFrozenRows() { return 1; },
+    setFrozenRows() {},
     getLastColumn() { return headers.length; },
     getLastRow() { return appendedRows.length + 1; },
     getRange(row = 1, column = 1, rowCount = 1, columnCount = 1) {
@@ -67,7 +102,8 @@ function appFixture({ appendError, mailError, openError, digestError, propertyEr
           return [headers, ...appendedRows].slice(row - 1, row - 1 + rowCount)
             .map(values => Array.from({ length: columnCount }, (_, index) => values[column - 1 + index] ?? ''));
         },
-        setFontWeight() {},
+        setFontWeight() { return this; },
+        setDataValidation() { return this; },
         setValue(value) {
           if (writeError) writeError(row, column, value);
           writeOperations.push({ row, column, value });
@@ -130,10 +166,19 @@ function appFixture({ appendError, mailError, openError, digestError, propertyEr
         if (openError) throw openError;
         return {
           getSheetByName(name) {
-            if (name === 'TeacherCapacity' || name === 'PipelineSummary') return null;
+            if (name === 'TeacherCapacity' || name === 'PipelineSummary' || name === 'FollowUpQueue') {
+              return extraTabs.get(name) || null;
+            }
             return sheet;
           },
-          insertSheet() { return sheet; },
+          insertSheet(name) {
+            if (name === 'TeacherCapacity' || name === 'PipelineSummary' || name === 'FollowUpQueue') {
+              const created = createTabSheet();
+              extraTabs.set(name, created);
+              return created;
+            }
+            return sheet;
+          },
         };
       },
     },
@@ -176,7 +221,7 @@ function appFixture({ appendError, mailError, openError, digestError, propertyEr
   };
   vm.runInNewContext(source, context);
   if (!parentConfirmation) vm.runInNewContext('PARENT_CONFIRMATION.enabled = false;', context);
-  return { appendedRows, context, sentMail, openedIds, headers, properties, triggers, writeOperations,
+  return { appendedRows, context, sentMail, openedIds, headers, properties, triggers, writeOperations, extraTabs,
     get now() { return now; }, advanceTime(milliseconds) { now += milliseconds; },
     setQuota(value) { quota = value; }, setWriteError(callback) { writeError = callback; },
     setFlushError(callback) { flushError = callback; }, setPropertyError(error) { propertyError = error; },

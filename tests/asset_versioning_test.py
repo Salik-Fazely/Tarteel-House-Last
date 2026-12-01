@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_VERSION = "20261130-1"
-STYLES_VERSION = "20261201-1"
+STYLES_VERSION = "20261201-2"
 VERSIONED_ASSETS = {
     "/assets/css/styles.css",
     "/assets/js/consent.js",
@@ -14,7 +14,7 @@ VERSIONED_ASSETS = {
     "/assets/js/main.js",
 }
 MAIN_VERSION = "20261130-1"
-BOOKING_FORM_VERSION = "20261201-1"
+BOOKING_FORM_VERSION = "20261201-2"
 BOOKING_PAGES = (
     "book-trial/index.html",
     "fa/book-trial/index.html",

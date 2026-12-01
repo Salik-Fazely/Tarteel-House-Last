@@ -366,3 +366,71 @@ test('global confirmation cap suppresses burst confirmations while preserving bo
   assert.equal(confirmations(view).length, 2);
   assert.equal(cell(view, 'parent_confirmation_status', 2), 'Not sent');
 });
+
+test('the first WhatsApp draft incorporates saved preferred days and time in EN, FA, and TR', () => {
+  const cases = [
+    ['english', 'Mon, Sat (afternoons)'],
+    ['arabic', 'Mon, Sat (afternoons)'],
+    ['persian', 'دوشنبه، شنبه (بعدازظهرها)'],
+    ['turkish', 'Pzt, Cmt (öğleden sonraları)'],
+  ];
+  for (const [language, expectedSchedule] of cases) {
+    const view = liveFixture();
+    view.context.doPost({
+      parameter: validParameters({
+        session_language: language,
+        preferred_days: 'mon,sat',
+        preferred_time: 'afternoon',
+      }),
+    });
+    const body = founderMail(view)[0].body;
+    const link = body.match(/^https:\/\/wa\.me\/(\d+)\?text=(\S+)$/m);
+    assert.ok(link, language);
+    const draft = decodeURIComponent(link[2]);
+    assert.ok(draft.includes(expectedSchedule), `${language}: ${draft}`);
+    assert.match(draft, /40-minute|۴۰ دقیقه‌ای|40 dakikalık/, language);
+  }
+});
+
+test('stage-aware WhatsApp follow-up drafts match approved commercial facts across EN, FA, and TR', () => {
+  const { context } = liveFixture();
+  const saved = {
+    parent_name: 'Amina Rahman',
+    child_name: 'Yusuf',
+    whatsapp: '+49 0170 123 4567',
+    preferred_days: 'sat,sun',
+    preferred_time: 'evening',
+    trial_date: '2026-12-03',
+  };
+  const stageChecks = {
+    english: {
+      follow_up_contact: [/Hello Amina Rahman/, /Sat, Sun \(evenings\)/, /free 40-minute/],
+      trial_reminder: [/Hello Amina Rahman/, /2026-12-03/, /Zoom or Google Meet/],
+      post_trial_offer: [/Starter \(6 lessons, €120\)/, /Steady \(12 lessons, €220/, /Committed \(25 lessons, €400/, /one year/],
+    },
+    persian: {
+      follow_up_contact: [/سلام Amina Rahman عزیز/, /شنبه، یک‌شنبه \(عصر \/ شب\)/, /۴۰ دقیقه‌ای/],
+      trial_reminder: [/سلام Amina Rahman عزیز/, /2026-12-03/, /Zoom یا Google Meet/],
+      post_trial_offer: [/Starter \(۶ جلسه، ۱۲۰ یورو\)/, /Steady \(۱۲ جلسه، ۲۲۰ یورو/, /Committed \(۲۵ جلسه، ۴۰۰ یورو/, /یک سال/],
+    },
+    turkish: {
+      follow_up_contact: [/Merhaba Amina Rahman/, /Cmt, Paz \(akşamları\)/, /40 dakikalık/],
+      trial_reminder: [/Merhaba Amina Rahman/, /2026-12-03/, /Zoom veya Google Meet/],
+      post_trial_offer: [/Starter \(6 ders, 120 €\)/, /Steady \(12 ders, 220 €/, /Committed \(25 ders, 400 €/, /bir yıl/],
+    },
+  };
+  for (const [language, stages] of Object.entries(stageChecks)) {
+    for (const [stageKey, patterns] of Object.entries(stages)) {
+      const link = vm.runInNewContext(
+        `whatsappStageLink_(${JSON.stringify(stageKey)}, ${JSON.stringify({ ...saved, session_language: language })})`,
+        context
+      );
+      assert.match(link, /^https:\/\/wa\.me\/491701234567\?text=/, `${language}:${stageKey}`);
+      const draft = decodeURIComponent(link.split('?text=')[1]);
+      for (const pattern of patterns) {
+        assert.match(draft, pattern, `${language}:${stageKey} -> ${draft}`);
+      }
+      assert.doesNotMatch(draft, /stripe|paypal|iban|discount|guarantee|indirim|تخفیف/i, `${language}:${stageKey}`);
+    }
+  }
+});

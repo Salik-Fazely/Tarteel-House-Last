@@ -210,7 +210,7 @@ class Branded404SocialTests(unittest.TestCase):
         page = parse_page("404.html")
 
         self.assertEqual(1, page.stylesheets.count(FONT_STYLESHEET))
-        self.assertEqual(1, page.stylesheets.count("/assets/css/styles.css?v=20261201-1"))
+        self.assertEqual(1, page.stylesheets.count("/assets/css/styles.css?v=20261201-2"))
         self.assertIn("/assets/logo/favicon.ico", page.icons)
         self.assertEqual(1, source.count('<script src="/assets/js/consent.js?v=20261130-1"></script>'))
         self.assertEqual(1, source.count('<script src="/assets/js/main.js?v=20261130-1"></script>'))

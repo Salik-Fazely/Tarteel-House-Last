@@ -57,7 +57,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=Fraunces:ital,opsz,wght@1,9..144,400&display=swap" />
-  <link rel="stylesheet" href="/assets/css/styles.css?v=20261201-1" />
+  <link rel="stylesheet" href="/assets/css/styles.css?v=20261201-2" />
 </head>
 <body>
 
@@ -239,13 +239,15 @@
 
             <div class="form-field">
               <label class="form-label" for="email">Email address</label>
-              <input type="email" id="email" name="email" class="form-input" required maxlength="254" autocomplete="section-parent email" />
+              <input type="email" id="email" name="email" class="form-input" required maxlength="254" autocomplete="section-parent email" autocapitalize="none" spellcheck="false" />
             </div>
 
             <div class="form-field">
               <label class="form-label" for="whatsapp">WhatsApp number</label>
               <input type="tel" id="whatsapp" name="whatsapp" class="form-input" required maxlength="40" autocomplete="section-parent tel" aria-describedby="whatsapp-help" placeholder="+34 600 000 000" />
               <span class="form-hint" id="whatsapp-help">Include your country code, for example +34 600 000 000. You can also use 0034; spaces, brackets and hyphens are fine.</span>
+              <button type="button" id="whatsapp-code-helper" class="form-inline-action" hidden></button>
+              <span class="form-field-error" id="whatsapp-error" role="alert" hidden></span>
             </div>
           </div>
 
@@ -271,6 +273,7 @@
                 <input type="checkbox" class="chip-control" id="preferred-day-sun" name="preferred_days" value="sun" />
                 <label class="chip" for="preferred-day-sun">Sun</label>
               </div>
+              <span class="form-field-error" id="preferred-days-error" role="alert" hidden></span>
             </fieldset>
 
             <fieldset class="form-field choice-fieldset">
@@ -342,7 +345,7 @@
           </div>
 
           <p class="form-status" id="trial-form-status" role="status" aria-live="polite" hidden></p>
-          <p class="form-hint" id="trial-form-help" hidden>Having trouble? <a href="https://wa.me/34614494311?text=Hello%2C%20I%20need%20help%20with%20my%20free%20trial%20request%20%28from%20the%20Book%20Trial%20page%29." target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a>.</p>
+          <p class="form-hint" id="trial-form-help" hidden>Having trouble? <a href="https://wa.me/34614494311?text=Hello%2C%20I%20need%20help%20submitting%20my%20free%20trial%20request%20for%20Tarteel%20House." target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a>.</p>
 
           <button type="submit" class="btn btn--primary trial-form__submit">
             Request my free trial
@@ -373,7 +376,7 @@
             <img src="/assets/logo/tarteel-house-reversed.svg" alt="Tarteel House" class="footer__logo" width="276" height="175" loading="lazy" decoding="async" />
           </a>
           <p class="footer__tagline">One-to-one Qur&rsquo;an learning for children</p>
-          <p class="footer__contact">Have a question before booking? <a href="https://wa.me/34614494311?text=Hello%2C%20I%20have%20a%20question%20about%20booking%20a%20free%20Quran%20trial%20lesson%20%28from%20the%20Book%20Trial%20page%29." class="footer__contact-link" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Tarteel House with a question before booking (opens in a new tab)">WhatsApp us</a>.</p>
+          <p class="footer__contact">Have a question before booking? <a href="https://wa.me/34614494311?text=Hello%2C%20I%20have%20a%20question%20before%20booking%20a%20free%20Quran%20trial%20lesson%20for%20my%20child." class="footer__contact-link" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Tarteel House with a question before booking (opens in a new tab)">WhatsApp us</a>.</p>
         </div>
 
         <nav class="footer__col" aria-label="Learn">
@@ -429,7 +432,7 @@
   <script src="/assets/js/consent.js?v=20261130-1"></script>
   <script src="/assets/js/analytics-events.js?v=20261130-1"></script>
   <script src="/assets/js/main.js?v=20261130-1"></script>
-  <script src="/assets/js/booking-form.js?v=20261201-1"></script>
+  <script src="/assets/js/booking-form.js?v=20261201-2"></script>
 
 </body>
 </html>
