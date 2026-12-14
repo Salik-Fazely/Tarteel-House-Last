@@ -18,9 +18,12 @@ const NOTIFICATION_POLICY = {
 const NOTIFICATION_CURSOR_PROPERTY = 'TH_NOTIFICATION_CURSOR_V1';
 
 // Called only while the shared booking/recovery script lock is held. Always
-// reread the saved row so incoming request values cannot change the email.
-function attemptNotification_(sheet, headers, rowNumber, now) {
-  const values = sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
+// use saved sheet values (either freshly read or batch-read under the same lock)
+// so incoming request values cannot change the email.
+function attemptNotification_(sheet, headers, rowNumber, now, prefetchedValues) {
+  const values = Array.isArray(prefetchedValues)
+    ? prefetchedValues
+    : sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
   const saved = notificationRecord_(headers, values);
   const state = notificationState_(saved, now);
   if (state.kind === 'legacy' || state.kind === 'skipped' || state.kind === 'not_due') return state.kind;
@@ -182,26 +185,40 @@ function retryFailedNotifications() {
         if (lastRow < 2) break;
         if (cursor > lastRow) cursor = 2;
       }
-      let result;
-      try {
-        result = attemptNotification_(sheet, headers, cursor, Date.now());
-      } finally {
-        summary.checked += 1;
-        cursor = cursor >= lastRow ? 2 : cursor + 1;
-      }
-      scansSinceYield += 1;
-      const attempted = result === 'sent' || result === 'deferred' || result === 'review';
-      if (attempted) {
-        summary[result] += 1;
-        processed += 1;
-      } else if (result === 'legacy') {
-        summary.legacy += 1;
-      }
-      if (attempted || scansSinceYield >= NOTIFICATION_POLICY.lockYieldEveryScans) {
-        properties.setProperty(NOTIFICATION_CURSOR_PROPERTY, String(cursor));
-        lock.releaseLock();
-        lockHeld = false;
-        scansSinceYield = 0;
+      const chunkSize = Math.min(
+        NOTIFICATION_POLICY.lockYieldEveryScans - scansSinceYield,
+        maximumChecked - summary.checked,
+        lastRow - cursor + 1
+      );
+      if (chunkSize < 1) break;
+      const batchRows = sheet.getRange(cursor, 1, chunkSize, headers.length).getValues();
+      for (let offset = 0; offset < batchRows.length; offset += 1) {
+        if (summary.checked >= maximumChecked || processed >= NOTIFICATION_POLICY.batchLimit ||
+            Date.now() - started >= NOTIFICATION_POLICY.maxRunMilliseconds) {
+          break;
+        }
+        let result;
+        try {
+          result = attemptNotification_(sheet, headers, cursor, Date.now(), batchRows[offset]);
+        } finally {
+          summary.checked += 1;
+          cursor = cursor >= lastRow ? 2 : cursor + 1;
+        }
+        scansSinceYield += 1;
+        const attempted = result === 'sent' || result === 'deferred' || result === 'review';
+        if (attempted) {
+          summary[result] += 1;
+          processed += 1;
+        } else if (result === 'legacy') {
+          summary.legacy += 1;
+        }
+        if (attempted || scansSinceYield >= NOTIFICATION_POLICY.lockYieldEveryScans) {
+          properties.setProperty(NOTIFICATION_CURSOR_PROPERTY, String(cursor));
+          lock.releaseLock();
+          lockHeld = false;
+          scansSinceYield = 0;
+          break;
+        }
       }
     }
     return summary;

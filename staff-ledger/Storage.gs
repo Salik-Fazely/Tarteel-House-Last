@@ -68,7 +68,8 @@ var LedgerStorage = (function(){
     if(existing){if(existing.fingerprint!==fingerprint)R.fail('REQUEST_CONFLICT','This request ID was used with different details.');return result(ctx,data,existing,true);}
     if(data.events.length>=S.maxEvents)R.fail('INVALID_INPUT','The ledger has reached its capacity. Arrange a reviewed migration before adding entries.');
     var decided=LedgerDomain.decide(data.state,command,{actorEmail:ctx.actorEmail,nowIso:ctx.nowIso,eventId:Utilities.getUuid(),fingerprint:fingerprint}),event=decided.event;
-    var payload=JSON.stringify({data:event.payload,checksum:hash(R.stable(event))});
+    var eventChecksum=hash(R.stable(event));
+    var payload=JSON.stringify({data:event.payload,checksum:eventChecksum});
     if(payload.length>45000)R.fail('INVALID_INPUT','This change is too large for one ledger event. Split it into smaller entries.');
     var row=[event.sequence,event.schemaVersion,event.eventId,event.requestId,event.fingerprint,event.recordedAt,event.actorEmail,event.type,event.targetId,event.reason,payload];
     var sheet=ctx.book.getSheetByName('Events'),nextRow=S.headerRow+data.events.length+1;
@@ -79,11 +80,20 @@ var LedgerStorage = (function(){
     try{
       sheet.getRange(nextRow,1,1,row.length).setValues([row.map(function(value){return typeof value==='string'&&/^[\s]*[=+\-@]/.test(value)?"'"+value:value;})]);SpreadsheetApp.flush();
     }catch(error){/* A thrown write can have persisted. Resolve only through readback. */}
-    var confirmed;
-    try{confirmed=read(ctx);settle(ctx,confirmed);}catch(error){R.fail('SAVE_UNCERTAIN','The save could not be confirmed. Keep this request ID and check its status.');}
-    var saved=confirmed.events.find(function(e){return e.requestId===command.requestId;});
-    if(!saved)R.fail('SAVE_UNCERTAIN','The save could not be confirmed. Check its status before continuing.');
-    return result(ctx,confirmed,saved,false,decided.preview);
+    var saved;
+    try{
+      if(sheet.getLastRow()!==nextRow)throw new Error('Unexpected row count');
+      var tail=sheet.getRange(nextRow,1,1,11).getValues()[0];
+      var wrapper=JSON.parse(tail[10]);
+      saved={sequence:tail[0],schemaVersion:tail[1],eventId:tail[2],requestId:tail[3],fingerprint:tail[4],recordedAt:tail[5],actorEmail:tail[6],type:tail[7],targetId:tail[8],reason:tail[9],payload:wrapper.data};
+      var savedChecksum=hash(R.stable(saved));
+      if(wrapper.checksum!==savedChecksum||savedChecksum!==eventChecksum||saved.sequence!==event.sequence||saved.eventId!==event.eventId||saved.requestId!==event.requestId||saved.fingerprint!==event.fingerprint||saved.fingerprint!==hash(R.canonicalCommand(saved.payload.command))){
+        throw new Error('Tail readback mismatch');
+      }
+      ctx.props.setProperty(LAST,JSON.stringify({sequence:saved.sequence,eventId:saved.eventId,checksum:savedChecksum}));
+      ctx.props.deleteProperty(PENDING);
+    }catch(error){R.fail('SAVE_UNCERTAIN','The save could not be confirmed. Keep this request ID and check its status.');}
+    return result(ctx,{events:decided.nextState.events,state:decided.nextState},saved,false,decided.preview);
   }
   function execute(input){return withRequest(input,locked(function(ctx){return commit(ctx,input);}));}
   function initialize(){return locked(function(ctx){
