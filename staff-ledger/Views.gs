@@ -2,12 +2,14 @@
 var LedgerViews = (function(){
   'use strict';
   function project(s,options){
+    var idx=LedgerDomain.buildIndex(s);
+    var payments=Object.values(s.payments).map(function(p){return Object.assign({},p,LedgerDomain.paymentBalance(s,p,idx));});
     var view={sequence:s.sequence,asOf:options.nowIso,
       guardians:Object.values(s.guardians),students:Object.values(s.learners),
-      packages:Object.values(s.purchases).map(function(p){return Object.assign({},p,LedgerDomain.purchaseBalance(s,p,options.nowIso));}),
-      payments:Object.values(s.payments).map(function(p){return Object.assign({},p,LedgerDomain.paymentBalance(s,p));}),
+      packages:Object.values(s.purchases).map(function(p){return Object.assign({},p,LedgerDomain.purchaseBalance(s,p,options.nowIso,idx));}),
+      payments:payments,
       matches:Object.values(s.matches),lessons:Object.values(s.lessons),entitlements:Object.values(s.entitlements),adjustments:Object.values(s.adjustments),reviewCases:Object.values(s.reviews),
-      overview:{shortfallCents:Object.values(s.payments).reduce(function(n,p){return n+LedgerDomain.paymentBalance(s,p).shortfallCents;},0)}};
+      overview:{shortfallCents:payments.reduce(function(n,p){return n+p.shortfallCents;},0)}};
     view.students=view.students.map(function(child){var parent=s.guardians[child.guardianId];return Object.assign({},child,{guardianName:parent.name,email:parent.email,whatsapp:parent.whatsapp});});
     view.packages.forEach(function(p){
       p.child=s.learners[p.learnerId].firstName;p.priceEUR=p.priceCents/100;p.matchedEUR=p.matchedCents/100;p.unpaidEUR=p.unpaidCents/100;

@@ -164,3 +164,20 @@ test('native menu failures are visible and corruption invalidates Current withou
   f.call('ledgerMenuRefresh');assert.match(f.alerts.at(-1),/CORRUPT_LEDGER/);assert.match(f.sheets.get('Overview').cells[1][1],/Stopped/);assert.equal(f.eventRows().length,1);
   const g=ready(),before=g.writes.length;g.setContainer('wrong-copy');g.call('ledgerMenuRefresh');assert.equal(g.writes.length,before);assert.match(g.alerts.at(-1),/STORE_UNAVAILABLE/);
 });
+test('commit readback verifies only the newly appended event row instead of re-reading full history',()=>{
+  const f=ready();
+  for(let n=1;n<=10;n++)assert.equal(f.call('ledgerExecute',command(f,{...guardian(),guardianId:id(n),name:'QA '+n})).ok,true);
+  const eventsSheet=f.sheets.get('Events');
+  const readSizes=[];
+  const origGetRange=eventsSheet.getRange.bind(eventsSheet);
+  eventsSheet.getRange=(row,col,rows=1,cols=1)=>{
+    const range=origGetRange(row,col,rows,cols);
+    if(row>=6){
+      const origGetValues=range.getValues.bind(range);
+      range.getValues=()=>{readSizes.push(rows);return origGetValues();};
+    }
+    return range;
+  };
+  assert.equal(f.call('ledgerExecute',command(f,{...guardian(),guardianId:id(11),name:'QA 11'})).ok,true);
+  assert.deepEqual(readSizes,[10,1],'initial load reads existing history once; post-write readback reads only the 1 appended row');
+});

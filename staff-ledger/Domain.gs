@@ -7,21 +7,89 @@ var LedgerDomain = (function () {
   function empty(){return {sequence:0,guardians:{},learners:{},purchases:{},payments:{},matches:{},lessons:{},entitlements:{},reviews:{},adjustments:{},events:[],reversed:{}};}
   function find(map,id){if (!map[id]) R.fail('INVALID_INPUT','The referenced record was not found.',null,[id]);return map[id];}
   function fresh(map,id){if (map[id]) R.fail('INVALID_INPUT','This record ID is already in use.',null,[id]);}
-  function netPayment(s,p){return p.amountCents-Object.values(s.adjustments).filter(function(a){return a.originalReceiptId===p.paymentId;}).reduce(function(n,a){return n+a.amountCents;},0);}
-  function paymentBalance(s,p){var matched=Object.values(s.matches).filter(function(m){return m.paymentId===p.paymentId;}).reduce(function(n,m){return n+m.amountCents;},0);var net=netPayment(s,p);return {netCents:net,matchedCents:matched,unallocatedCents:Math.max(0,net-matched),shortfallCents:Math.max(0,matched-net)};}
-  function purchaseBalance(s,p,nowIso){
-    var matched=Object.values(s.matches).filter(function(m){return m.purchaseId===p.purchaseId;}).reduce(function(n,m){return n+m.amountCents;},0);
-    var entitlements=Object.values(s.entitlements).filter(function(t){return t.purchaseId===p.purchaseId;});
-    var completed=(p.openingCompleted||0)+entitlements.filter(function(t){return t.status==='COMPLETED';}).length;
-    var forfeited=(p.openingForfeited||0)+entitlements.filter(function(t){return t.status==='FORFEITED';}).length;
-    var remaining=p.lessonCount-completed-forfeited, reserved=entitlements.filter(function(t){return ['SCHEDULED','PENDING','REVIEW'].indexOf(t.status)>=0;}).length;
-    var makeupsUsed=(p.openingMakeupsUsed||0)+entitlements.filter(function(t){return t.makeupAwarded;}).length;
-    var held=Object.values(s.reviews).some(function(r){return r.purchaseIds.indexOf(p.purchaseId)>=0&&!r.resolved;});
+  function buildIndex(s){
+    var matchesByPayment={},matchesByPurchase={},entitlementsByPurchase={},adjustmentsByPayment={},unresolvedReviewsByPurchase={},i,j,keys,m,a,t,r,pid,list;
+    keys=Object.keys(s.matches);
+    for(i=0;i<keys.length;i++){
+      m=s.matches[keys[i]];
+      matchesByPayment[m.paymentId]=(matchesByPayment[m.paymentId]||0)+m.amountCents;
+      matchesByPurchase[m.purchaseId]=(matchesByPurchase[m.purchaseId]||0)+m.amountCents;
+    }
+    keys=Object.keys(s.adjustments);
+    for(i=0;i<keys.length;i++){
+      a=s.adjustments[keys[i]];
+      adjustmentsByPayment[a.originalReceiptId]=(adjustmentsByPayment[a.originalReceiptId]||0)+a.amountCents;
+    }
+    keys=Object.keys(s.entitlements);
+    for(i=0;i<keys.length;i++){
+      t=s.entitlements[keys[i]];
+      list=entitlementsByPurchase[t.purchaseId];
+      if(!list){list=[];entitlementsByPurchase[t.purchaseId]=list;}
+      list.push(t);
+    }
+    keys=Object.keys(s.reviews);
+    for(i=0;i<keys.length;i++){
+      r=s.reviews[keys[i]];
+      if(r.resolved)continue;
+      for(j=0;j<r.purchaseIds.length;j++){
+        pid=r.purchaseIds[j];
+        list=unresolvedReviewsByPurchase[pid];
+        if(!list){list=[];unresolvedReviewsByPurchase[pid]=list;}
+        list.push(r);
+      }
+    }
+    return {matchesByPayment:matchesByPayment,matchesByPurchase:matchesByPurchase,entitlementsByPurchase:entitlementsByPurchase,adjustmentsByPayment:adjustmentsByPayment,unresolvedReviewsByPurchase:unresolvedReviewsByPurchase};
+  }
+  function netPayment(s,p,idx){
+    if(idx)return p.amountCents-(idx.adjustmentsByPayment[p.paymentId]||0);
+    var adj=0,keys=Object.keys(s.adjustments);
+    for(var i=0;i<keys.length;i++){var a=s.adjustments[keys[i]];if(a.originalReceiptId===p.paymentId)adj+=a.amountCents;}
+    return p.amountCents-adj;
+  }
+  function paymentBalance(s,p,idx){
+    var matched=0;
+    if(idx){matched=idx.matchesByPayment[p.paymentId]||0;}
+    else{var keys=Object.keys(s.matches);for(var i=0;i<keys.length;i++){var m=s.matches[keys[i]];if(m.paymentId===p.paymentId)matched+=m.amountCents;}}
+    var net=netPayment(s,p,idx);
+    return {netCents:net,matchedCents:matched,unallocatedCents:Math.max(0,net-matched),shortfallCents:Math.max(0,matched-net)};
+  }
+  function purchaseBalance(s,p,nowIso,idx){
+    var matched=0,completed=p.openingCompleted||0,forfeited=p.openingForfeited||0,reserved=0,makeupsUsed=p.openingMakeupsUsed||0,held=false,i,keys,t,r;
+    if(idx){
+      matched=idx.matchesByPurchase[p.purchaseId]||0;
+      var list=idx.entitlementsByPurchase[p.purchaseId];
+      if(list){
+        for(i=0;i<list.length;i++){
+          t=list[i];
+          if(t.status==='COMPLETED')completed++;
+          else if(t.status==='FORFEITED')forfeited++;
+          else if(t.status==='SCHEDULED'||t.status==='PENDING'||t.status==='REVIEW')reserved++;
+          if(t.makeupAwarded)makeupsUsed++;
+        }
+      }
+      held=Boolean(idx.unresolvedReviewsByPurchase[p.purchaseId]&&idx.unresolvedReviewsByPurchase[p.purchaseId].length);
+    }else{
+      keys=Object.keys(s.matches);
+      for(i=0;i<keys.length;i++){var m=s.matches[keys[i]];if(m.purchaseId===p.purchaseId)matched+=m.amountCents;}
+      keys=Object.keys(s.entitlements);
+      for(i=0;i<keys.length;i++){
+        t=s.entitlements[keys[i]];
+        if(t.purchaseId!==p.purchaseId)continue;
+        if(t.status==='COMPLETED')completed++;
+        else if(t.status==='FORFEITED')forfeited++;
+        else if(t.status==='SCHEDULED'||t.status==='PENDING'||t.status==='REVIEW')reserved++;
+        if(t.makeupAwarded)makeupsUsed++;
+      }
+      keys=Object.keys(s.reviews);
+      for(i=0;i<keys.length;i++){r=s.reviews[keys[i]];if(!r.resolved&&r.purchaseIds.indexOf(p.purchaseId)>=0){held=true;break;}}
+    }
+    var remaining=p.lessonCount-completed-forfeited;
     return {matchedCents:matched,unpaidCents:Math.max(0,p.priceCents-matched),remaining:remaining,reserved:reserved,available:remaining-reserved,completed:completed,forfeited:forfeited,makeupsAvailable:p.makeupLimit-makeupsUsed,held:held,canSchedule:matched>=p.priceCents&&!held&&!p.closed&&remaining-reserved>0&&R.madridDate(nowIso)<=p.lastUsableOn};
   }
   function review(s,e,purchaseIds,requirement,details){
     var r=s.reviews[e.eventId];
     if(!r){r={caseId:e.eventId,purchaseIds:purchaseIds.slice(),required:[],resolved:false,details:details||{}};s.reviews[r.caseId]=r;}
+    else{r=clone(r);s.reviews[r.caseId]=r;}
     if(r.required.indexOf(requirement)<0)r.required.push(requirement);
     if(details&&details.proposedDate&&(!r.details.proposedDate||details.proposedDate>r.details.proposedDate))r.details.proposedDate=details.proposedDate;
     return r;
@@ -51,7 +119,7 @@ var LedgerDomain = (function () {
     if(purchase.learnerId!==p.learnerId)R.fail('INVALID_INPUT','The package belongs to another learner.');
     if(purchase.closed||b.held)R.fail('REVIEW_REQUIRED','Resolve this package review before scheduling.');
     if(b.unpaidCents)R.fail('UNPAID','Confirm and match the full package payment first.');
-    if(p.entitlementId){t=find(s.entitlements,p.entitlementId);if(t.purchaseId!==p.purchaseId||t.status!=='PENDING')R.fail('INVALID_INPUT','This replacement reservation is not available.');}
+    if(p.entitlementId){t=find(s.entitlements,p.entitlementId);if(t.purchaseId!==p.purchaseId||t.status!=='PENDING')R.fail('INVALID_INPUT','This replacement reservation is not available.');t=clone(t);s.entitlements[t.entitlementId]=t;}
     var localDate=R.madridDate(p.startsAt);
     if(localDate<purchase.purchasedOn)R.fail('INVALID_INPUT','A paid lesson cannot precede its purchase.');
     if(localDate>purchase.lastUsableOn){
@@ -70,8 +138,10 @@ var LedgerDomain = (function () {
     if(['COMPLETED','NO_SHOW','SHORTENED','TECHNICAL_FAILURE','DISPUTED'].indexOf(p.outcome)>=0&&Date.parse(e.recordedAt)<Date.parse(lesson.startsAt))R.fail('INVALID_INPUT','Record attendance after the lesson starts.');
     if(p.outcome==='COMPLETED'&&Date.parse(e.recordedAt)<Date.parse(lesson.startsAt)+2400000)R.fail('INVALID_INPUT','Use an exception outcome until the full 40-minute lesson has ended.');
     if(p.noticeAt&&Date.parse(p.noticeAt)>Date.parse(e.recordedAt))R.fail('INVALID_INPUT','Notice cannot be in the future.');
+    lesson=clone(lesson);s.lessons[p.lessonId]=lesson;
     lesson.outcome=p.outcome;lesson.status=p.outcome;if(p.noticeAt)lesson.noticeAt=p.noticeAt;
     var t=lesson.entitlementId?s.entitlements[lesson.entitlementId]:null;
+    if(t){t=clone(t);s.entitlements[lesson.entitlementId]=t;}
     if(['SHORTENED','TECHNICAL_FAILURE','DISPUTED'].indexOf(p.outcome)>=0){
       if(t)t.status='REVIEW';lesson.status='REVIEW';review(s,e,lesson.purchaseId?[lesson.purchaseId]:[],'LESSON_DECISION',{lessonId:lesson.lessonId});return;
     }
@@ -110,15 +180,16 @@ var LedgerDomain = (function () {
   }
   function resolve(s,e,p){
     var r=find(s.reviews,p.caseId);if(r.resolved)R.fail('INVALID_INPUT','This review is already resolved.');
+    r=clone(r);s.reviews[p.caseId]=r;
     var needed=['MARK_COMPLETED','CHARGE_ABSENCE','PRESERVE_REPLACEMENT'].indexOf(p.decision)>=0?'LESSON_DECISION':p.decision;
     if(p.decision==='CLOSE_PACKAGE'){
       var key=p.decisionData.purchaseId;
       if(r.purchaseIds.indexOf(key)<0)R.fail('INVALID_INPUT','Select a purchase affected by this case.');
       if(r.required.indexOf('RECONCILIATION_CONFIRMED')>=0&&paymentBalance(s,s.payments[r.details.paymentId]).shortfallCents)R.fail('REVIEW_REQUIRED','Correct excess payment allocations before closing.');
-      var purchase=s.purchases[key];if(purchaseBalance(s,purchase,e.recordedAt).reserved)R.fail('DEPENDENCY_CONFLICT','Resolve outstanding lessons before closing.');
+      var purchase=clone(s.purchases[key]);if(purchaseBalance(s,purchase,e.recordedAt).reserved)R.fail('DEPENDENCY_CONFLICT','Resolve outstanding lessons before closing.');
       r.closedPurchaseIds=r.closedPurchaseIds||[];
       if(r.closedPurchaseIds.indexOf(key)>=0)R.fail('INVALID_INPUT','This purchase was already closed for this case.');
-      purchase.closed=true;r.closedPurchaseIds.push(key);
+      purchase.closed=true;s.purchases[key]=purchase;r.closedPurchaseIds.push(key);
       if(r.purchaseIds.every(function(id){return r.closedPurchaseIds.indexOf(id)>=0;}))r.required=[];
     }else{
       if(r.required.indexOf(needed)<0)R.fail('INVALID_INPUT','This decision does not match the review case.');
@@ -126,10 +197,12 @@ var LedgerDomain = (function () {
         if(paymentBalance(s,s.payments[r.details.paymentId]).shortfallCents||r.purchaseIds.some(function(key){return (r.closedPurchaseIds||[]).indexOf(key)<0&&purchaseBalance(s,s.purchases[key],e.recordedAt).unpaidCents>0;}))R.fail('REVIEW_REQUIRED','The payment allocation is not yet reconciled.');
       }else if(needed==='EXPIRY_CONFIRMED'){
         if(p.decisionData.lastUsableOn<r.details.proposedDate)R.fail('INVALID_INPUT','The expiry does not cover the proposed lesson.');
-        r.purchaseIds.forEach(function(key){s.purchases[key].lastUsableOn=p.decisionData.lastUsableOn;});
+        r.purchaseIds.forEach(function(key){var updated=clone(s.purchases[key]);updated.lastUsableOn=p.decisionData.lastUsableOn;s.purchases[key]=updated;});
       }else if(needed==='COMMITMENTS_CONFIRMED')r.purchaseIds.forEach(function(key){addCommitments(s,s.purchases[key],p.decisionData.commitments,e);});
       else if(needed==='LESSON_DECISION'){
-        var lesson=s.lessons[r.details.lessonId],t=lesson.entitlementId?s.entitlements[lesson.entitlementId]:null;
+        var lesson=clone(s.lessons[r.details.lessonId]),t=lesson.entitlementId?clone(s.entitlements[lesson.entitlementId]):null;
+        s.lessons[r.details.lessonId]=lesson;
+        if(t)s.entitlements[lesson.entitlementId]=t;
         if(p.decision==='MARK_COMPLETED'){lesson.status='COMPLETED';if(t)t.status='COMPLETED';}
         if(p.decision==='CHARGE_ABSENCE'){if(!t)R.fail('INVALID_INPUT','A trial has no paid credit to charge.');lesson.status='FORFEITED';t.status='FORFEITED';}
         if(p.decision==='PRESERVE_REPLACEMENT'){if(!t)R.fail('INVALID_INPUT','A trial has no paid replacement entitlement.');lesson.status='REPLACEMENT_DUE';t.status='PENDING';t.currentLessonId=null;t.pendingReason='REVIEWED';}
@@ -138,7 +211,22 @@ var LedgerDomain = (function () {
     }
     r.resolved=r.required.length===0;
   }
-  function delta(before,after){var result=[];MAPS.forEach(function(map){var keys=Array.from(new Set(Object.keys(before[map]).concat(Object.keys(after[map]))));keys.forEach(function(key){var a=before[map][key]||null,b=after[map][key]||null;if(R.stable(a)!==R.stable(b))result.push({map:map,key:key,before:clone(a),after:clone(b)});});});return result;}
+  function delta(before,after){
+    var result=[];
+    for(var m=0;m<MAPS.length;m++){
+      var map=MAPS[m],bm=before[map],am=after[map],seen={},bKeys=Object.keys(bm),aKeys=Object.keys(am),i,key,a,b;
+      for(i=0;i<bKeys.length;i++){
+        key=bKeys[i];seen[key]=true;a=bm[key];b=am[key]||null;
+        if(a===b)continue;
+        if(R.stable(a)!==R.stable(b))result.push({map:map,key:key,before:clone(a),after:clone(b)});
+      }
+      for(i=0;i<aKeys.length;i++){
+        key=aKeys[i];if(seen[key])continue;b=am[key];
+        result.push({map:map,key:key,before:null,after:clone(b)});
+      }
+    }
+    return result;
+  }
   function reverse(s,e,p){
     var original=s.events.find(function(old){return old.eventId===p.originalEventId;});
     if(!original||['REVERSE_EVENT','CANCEL_REQUEST'].indexOf(original.type)>=0||s.reversed[p.originalEventId]||!Array.isArray(original.payload.undo))R.fail('DEPENDENCY_CONFLICT','This event cannot be reversed.');
@@ -148,7 +236,8 @@ var LedgerDomain = (function () {
     });
     try{
       assertInvariants(s);
-      Object.values(s.purchases).forEach(function(purchase){var b=purchaseBalance(s,purchase,e.recordedAt);if(b.unpaidCents&&!b.held&&(b.reserved||b.completed||b.forfeited))R.fail('DEPENDENCY_CONFLICT','Recorded lessons depend on this payment match.');});
+      var idx=buildIndex(s);
+      Object.values(s.purchases).forEach(function(purchase){var b=purchaseBalance(s,purchase,e.recordedAt,idx);if(b.unpaidCents&&!b.held&&(b.reserved||b.completed||b.forfeited))R.fail('DEPENDENCY_CONFLICT','Recorded lessons depend on this payment match.');});
     }catch(error){R.fail('DEPENDENCY_CONFLICT','Resolve the dependent ledger records first.',null,error.recordIds&&error.recordIds.length?error.recordIds:original.targetId?[original.targetId]:[]);}
     s.reversed[p.originalEventId]=e.eventId;
   }
@@ -157,7 +246,7 @@ var LedgerDomain = (function () {
     if (c.type==='CREATE_GUARDIAN'){fresh(s.guardians,p.guardianId);s.guardians[p.guardianId]=clone(p);}
     else if(c.type==='UPDATE_GUARDIAN'){find(s.guardians,p.guardianId);s.guardians[p.guardianId]=clone(p);}
     else if(c.type==='CREATE_LEARNER'){fresh(s.learners,p.learnerId);find(s.guardians,p.guardianId);s.learners[p.learnerId]=clone(p);}
-    else if(c.type==='UPDATE_LEARNER'){var learner=find(s.learners,p.learnerId);Object.assign(learner,p);}
+    else if(c.type==='UPDATE_LEARNER'){var learner=find(s.learners,p.learnerId);s.learners[p.learnerId]=Object.assign({},learner,p);}
     else if(c.type==='CREATE_PURCHASE'){
       fresh(s.purchases,p.purchaseId);find(s.learners,p.learnerId);
       if(p.lastUsableOn!==R.defaultLastUsableOn(p.purchasedOn)) R.fail('INVALID_INPUT','Confirm the package expiry date.','lastUsableOn');
@@ -183,25 +272,29 @@ var LedgerDomain = (function () {
     else if(c.type==='CHANGE_EXPIRY'){
       var changed=find(s.purchases,p.purchaseId);if(p.lastUsableOn<changed.purchasedOn)R.fail('INVALID_INPUT','Expiry cannot precede purchase.');
       if(Object.values(s.lessons).some(function(l){return l.purchaseId===p.purchaseId&&l.status==='SCHEDULED'&&R.madridDate(l.startsAt)>p.lastUsableOn;}))R.fail('DEPENDENCY_CONFLICT','Scheduled lessons depend on the existing expiry.');
-      changed.lastUsableOn=p.lastUsableOn;
+      changed=clone(changed);changed.lastUsableOn=p.lastUsableOn;s.purchases[p.purchaseId]=changed;
     }
     else if(c.type==='RESOLVE_REVIEW')resolve(s,e,p);
     else if(c.type==='REVERSE_EVENT')reverse(s,e,p);
     else if(c.type==='CANCEL_REQUEST'){/* Durable request fence. No financial or attendance change. */}
     else R.fail('INVALID_INPUT','Unsupported command.');
   }
-  function assertInvariants(s){
+  function assertInvariants(s,idx){
+    idx=idx||buildIndex(s);
     Object.values(s.learners).forEach(function(c){if(!s.guardians[c.guardianId])R.fail('CORRUPT_LEDGER','A guardian reference is missing.');});
     Object.values(s.matches).forEach(function(m){var pay=s.payments[m.paymentId],p=s.purchases[m.purchaseId];if(!pay||!p||!s.learners[p.learnerId]||pay.guardianId!==s.learners[p.learnerId].guardianId)R.fail('CORRUPT_LEDGER','A payment match reference is invalid.');});
     Object.values(s.entitlements).forEach(function(t){if(!s.purchases[t.purchaseId]||!s.learners[t.learnerId]||s.purchases[t.purchaseId].learnerId!==t.learnerId||['SCHEDULED','PENDING','REVIEW','COMPLETED','FORFEITED'].indexOf(t.status)<0)R.fail('CORRUPT_LEDGER','A lesson reservation is invalid.');if(t.currentLessonId&&!s.lessons[t.currentLessonId])R.fail('CORRUPT_LEDGER','A reserved lesson is missing.');});
     Object.values(s.lessons).forEach(function(l){
       if(!s.learners[l.learnerId]||(l.kind==='PAID'&&(!s.purchases[l.purchaseId]||!s.entitlements[l.entitlementId])))R.fail('CORRUPT_LEDGER','A lesson reference is invalid.');
-      if(l.kind==='PAID'&&l.status==='SCHEDULED'&&R.madridDate(l.startsAt)>s.purchases[l.purchaseId].lastUsableOn&&!Object.values(s.reviews).some(function(r){return r.purchaseIds.indexOf(l.purchaseId)>=0&&!r.resolved&&r.required.indexOf('EXPIRY_CONFIRMED')>=0;}))R.fail('CORRUPT_LEDGER','A scheduled lesson falls outside its package expiry.');
+      if(l.kind==='PAID'&&l.status==='SCHEDULED'&&R.madridDate(l.startsAt)>s.purchases[l.purchaseId].lastUsableOn){
+        var reviews=idx.unresolvedReviewsByPurchase[l.purchaseId]||[];
+        if(!reviews.some(function(r){return r.required.indexOf('EXPIRY_CONFIRMED')>=0;}))R.fail('CORRUPT_LEDGER','A scheduled lesson falls outside its package expiry.');
+      }
     });
     Object.values(s.adjustments).forEach(function(a){if(!s.payments[a.originalReceiptId])R.fail('CORRUPT_LEDGER','The original payment is missing.');});
     Object.values(s.reviews).forEach(function(r){if(!Array.isArray(r.required)||!Array.isArray(r.purchaseIds)||r.purchaseIds.some(function(key){return !s.purchases[key];}))R.fail('CORRUPT_LEDGER','A review reference is invalid.');});
-    Object.values(s.purchases).forEach(function(p){if(!s.learners[p.learnerId])R.fail('CORRUPT_LEDGER','A purchase learner reference is missing.',null,[p.purchaseId]);var b=purchaseBalance(s,p,'2000-01-01T00:00:00.000Z');if(b.remaining<0||b.available<0||b.makeupsAvailable<0||b.matchedCents>p.priceCents)R.fail('CORRUPT_LEDGER','The ledger balances need review.');});
-    Object.values(s.payments).forEach(function(p){var b=paymentBalance(s,p);if(!s.guardians[p.guardianId]||b.netCents<0||!Number.isSafeInteger(b.matchedCents)||!Number.isSafeInteger(b.netCents))R.fail('CORRUPT_LEDGER','The ledger amounts need review.');});
+    Object.values(s.purchases).forEach(function(p){if(!s.learners[p.learnerId])R.fail('CORRUPT_LEDGER','A purchase learner reference is missing.',null,[p.purchaseId]);var b=purchaseBalance(s,p,'2000-01-01T00:00:00.000Z',idx);if(b.remaining<0||b.available<0||b.makeupsAvailable<0||b.matchedCents>p.priceCents)R.fail('CORRUPT_LEDGER','The ledger balances need review.');});
+    Object.values(s.payments).forEach(function(p){var b=paymentBalance(s,p,idx);if(!s.guardians[p.guardianId]||b.netCents<0||!Number.isSafeInteger(b.matchedCents)||!Number.isSafeInteger(b.netCents))R.fail('CORRUPT_LEDGER','The ledger amounts need review.');});
     return true;
   }
   function validateEvent(e,index){
@@ -220,6 +313,26 @@ var LedgerDomain = (function () {
     }catch(error){R.fail('CORRUPT_LEDGER','The event history needs review before further changes.');}
     return s;
   }
+  function cloneStateShallow(s){
+    var next={sequence:s.sequence,events:s.events.slice(),reversed:Object.assign({},s.reversed)};
+    for(var i=0;i<MAPS.length;i++)next[MAPS[i]]=Object.assign({},s[MAPS[i]]);
+    return next;
+  }
+  function affectedPurchaseIds(undo){
+    var ids={},i,d,rec;
+    for(i=0;i<undo.length;i++){
+      d=undo[i];
+      if(d.map==='purchases'){ids[d.key]=true;}
+      else if(d.map==='matches'||d.map==='entitlements'){
+        rec=d.after||d.before;
+        if(rec&&rec.purchaseId)ids[rec.purchaseId]=true;
+      }else if(d.map==='reviews'){
+        rec=d.after||d.before;
+        if(rec&&Array.isArray(rec.purchaseIds))for(var j=0;j<rec.purchaseIds.length;j++)ids[rec.purchaseIds[j]]=true;
+      }
+    }
+    return Object.keys(ids);
+  }
   function decide(state,command,context){
     var c=R.normalizeCommand(command),existing=state.events.find(function(e){return e.requestId===c.requestId;});
     if(existing){if(existing.fingerprint!==context.fingerprint)R.fail('REQUEST_CONFLICT','This request ID was used with different details.');return {event:clone(existing),nextState:state,duplicate:true,preview:{balanceChanges:[],createdReviewCases:[]}};}
@@ -228,14 +341,18 @@ var LedgerDomain = (function () {
     var targetField={CREATE_GUARDIAN:'guardianId',UPDATE_GUARDIAN:'guardianId',CREATE_LEARNER:'learnerId',UPDATE_LEARNER:'learnerId',CREATE_PURCHASE:'purchaseId',OPEN_PACKAGE:'purchaseId',RECORD_RECEIPT:'paymentId',MATCH_PAYMENT:'matchId',SCHEDULE_LESSON:'lessonId',RECORD_OUTCOME:'lessonId',RECORD_PAYMENT_ADJUSTMENT:'adjustmentId',CHANGE_EXPIRY:'purchaseId',REVERSE_EVENT:'originalEventId',RESOLVE_REVIEW:'caseId',CANCEL_REQUEST:'originalRequestId'}[c.type];
     var e={schemaVersion:1,sequence:state.sequence+1,eventId:R.uuid(context.eventId),requestId:c.requestId,recordedAt:R.instant(context.nowIso),actorEmail:context.actorEmail,fingerprint:context.fingerprint,type:c.type,targetId:c.payload[targetField],reason:c.reason,payload:{command:clone(c)}};
     if(c.type==='CREATE_PURCHASE'||c.type==='OPEN_PACKAGE')e.payload.terms=clone(R.CATALOG[c.payload.packageCode]);
-    var next=clone(state);reduce(next,e);next.sequence=e.sequence;next.events.push(clone(e));assertInvariants(next);
+    var next=cloneStateShallow(state);reduce(next,e);next.sequence=e.sequence;next.events.push(clone(e));
+    var nextIdx=buildIndex(next);assertInvariants(next,nextIdx);
     e.payload.undo=delta(state,next);next.events[next.events.length-1]=clone(e);
-    var changes=Array.from(new Set(Object.keys(state.purchases).concat(Object.keys(next.purchases)))).map(function(id){
-      var old=state.purchases[id],current=next.purchases[id],p=current||old,before=old?purchaseBalance(state,old,context.nowIso):null,after=current?purchaseBalance(next,current,context.nowIso):null;
+    var touched=affectedPurchaseIds(e.payload.undo);
+    var beforeIdx=touched.length>1?buildIndex(state):null;
+    var changes=touched.map(function(id){
+      var old=state.purchases[id],current=next.purchases[id],p=current||old,before=old?purchaseBalance(state,old,context.nowIso,beforeIdx):null,after=current?purchaseBalance(next,current,context.nowIso,nextIdx):null;
+      if(old===current&&R.stable(before)===R.stable(after))return null;
       if(R.stable(old||null)===R.stable(current||null)&&R.stable(before)===R.stable(after))return null;
       return {purchaseId:id,childName:(next.learners[p.learnerId]||state.learners[p.learnerId]).firstName,packageName:p.name,priceCents:p.priceCents,before:before,after:after,beforeClosed:Boolean(old&&old.closed),afterClosed:Boolean(current&&current.closed)};
     }).filter(function(value){return value!==null;});
     return {event:e,nextState:next,duplicate:false,preview:{balanceChanges:changes,createdReviewCases:Object.values(next.reviews).filter(function(r){return !state.reviews[r.caseId];})}};
   }
-  return {replay:replay,decide:decide,assertInvariants:assertInvariants,purchaseBalance:purchaseBalance,paymentBalance:paymentBalance};
+  return {replay:replay,decide:decide,assertInvariants:assertInvariants,buildIndex:buildIndex,purchaseBalance:purchaseBalance,paymentBalance:paymentBalance};
 })();

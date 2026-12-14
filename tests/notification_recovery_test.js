@@ -522,3 +522,25 @@ test('the worker releases the script lock between attempted rows and yields safe
   assert.equal(contendedReleaseCount, 1, 'yielding never releases another execution lock');
   assert.equal(contended.locked, false);
 });
+
+// Break caught: scanning 200 settled rows issues 200 single-row Sheets getValues() RPCs.
+test('the worker batch-reads scan windows instead of issuing one Sheets RPC per row', () => {
+  const view = fixture(Array.from({ length: 200 }, () => row({ notification_status: 'Sent' })));
+  const sheet = view.context.getOrCreateSheet_();
+  let dataReadCalls = 0;
+  const originalGetRange = sheet.getRange.bind(sheet);
+  sheet.getRange = function (startRow, startCol, numRows, numCols) {
+    const range = originalGetRange(startRow, startCol, numRows, numCols);
+    if (startRow >= 2) {
+      const originalGetValues = range.getValues.bind(range);
+      range.getValues = function () {
+        dataReadCalls += 1;
+        return originalGetValues();
+      };
+    }
+    return range;
+  };
+  const summary = plain(invoke(view, 'retryFailedNotifications'));
+  assert.deepEqual(summary, { checked: 200, sent: 0, deferred: 0, review: 0, legacy: 0 });
+  assert.equal(dataReadCalls, 10, '200 rows across 20-row lock chunks must take exactly 10 batch reads, not 200');
+});

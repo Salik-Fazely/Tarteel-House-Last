@@ -8,17 +8,29 @@ content, rendering, JavaScript behavior, or booking delivery.
 """
 
 import argparse
+import atexit
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
+import os
+import select
 import socket
+import ssl
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from email.message import Message
-from http.client import HTTPException
+from http.client import (
+    BadStatusLine,
+    HTTPConnection,
+    HTTPException,
+    HTTPSConnection,
+    RemoteDisconnected,
+)
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -41,6 +53,7 @@ OPTIONAL_SUCCESS_ROUTES = ("/fa/success/", "/tr/success/")
 NOT_FOUND_ROUTE = "/__tarteel_release_not_found__/"
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_REDIRECTS = 10
+MAX_WORKERS = 8
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 HTML_TYPES = {"text/html", "application/xhtml+xml"}
 # Harmless marker query sent to old addresses to prove redirects keep query strings.
@@ -324,31 +337,289 @@ def _fetch_in_process(opener, url, origin, timeout, follow=True):
         raise CheckFailure("network request failed") from None
 
 
-def _fetch(opener, url, origin, timeout, follow=True):
-    """Bound DNS, headers, redirects and body reads with a killable worker.
+def _close_connection(connections, key):
+    conn = connections.pop(key, None)
+    if conn is not None:
+        try:
+            conn.close()
+        except OSError:
+            pass
 
-    A socket's inactivity timeout cannot bound trickled headers. The worker is
-    a separate Python process so timeout kills and reaps the entire GET rather
-    than leaving a background request or an executor thread alive. The opener
-    argument is retained for the internal call contract; each worker creates
-    its own opener without proxies, cookies or automatic redirects.
+
+def _fetch_keepalive(connections, ssl_context, url, origin, timeout, follow=True):
+    """Same-origin GET with HTTP/1.1 keep-alive and strict hard deadline."""
+    deadline = time.monotonic() + timeout
+    headers_to_send = {
+        "User-Agent": "Tarteel-House-Release-Check/1.0",
+        "Accept-Encoding": "identity",
+        "Connection": "keep-alive",
+    }
+    try:
+        for hops in range(MAX_REDIRECTS + 1):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise CheckFailure("request timeout")
+            parsed = urlsplit(url)
+            scheme = parsed.scheme.lower()
+            host = parsed.hostname
+            port = parsed.port or (443 if scheme == "https" else 80)
+            key = (scheme, host.lower(), port)
+            request_target = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
+
+            response = None
+            conn = None
+            for attempt in range(2):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise CheckFailure("request timeout")
+                conn = connections.get(key)
+                reused = conn is not None
+                if conn is None:
+                    if scheme == "https":
+                        conn = HTTPSConnection(host, port, timeout=remaining, context=ssl_context)
+                    else:
+                        conn = HTTPConnection(host, port, timeout=remaining)
+                    connections[key] = conn
+                else:
+                    conn.timeout = remaining
+                    if conn.sock is not None:
+                        conn.sock.settimeout(remaining)
+                try:
+                    conn.request("GET", request_target, headers=headers_to_send)
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        _close_connection(connections, key)
+                        raise CheckFailure("request timeout")
+                    if conn.sock is not None:
+                        conn.sock.settimeout(remaining)
+                    response = conn.getresponse()
+                    break
+                except (RemoteDisconnected, BrokenPipeError, ConnectionResetError, ConnectionAbortedError, BadStatusLine):
+                    _close_connection(connections, key)
+                    if reused and attempt == 0:
+                        continue
+                    raise CheckFailure("network request failed") from None
+                except (TimeoutError, socket.timeout):
+                    _close_connection(connections, key)
+                    raise CheckFailure("request timeout") from None
+                except (OSError, ValueError, HTTPException):
+                    _close_connection(connections, key)
+                    raise CheckFailure("network request failed") from None
+
+            status = response.status
+            resp_headers = response.headers
+            if status in REDIRECT_STATUSES and not follow:
+                _close_connection(connections, key)
+                return status, resp_headers, b""
+            if status in REDIRECT_STATUSES:
+                _close_connection(connections, key)
+                if hops == MAX_REDIRECTS:
+                    raise CheckFailure("redirect limit exceeded (10 hops)")
+                location = resp_headers.get("Location")
+                if not location:
+                    raise CheckFailure("redirect has no Location")
+                target = urljoin(url, location)
+                if _origin(target) != origin:
+                    raise CheckFailure("cross-origin redirect refused; supply the final site origin")
+                url = target
+                continue
+
+            declared = resp_headers.get("Content-Length", "")
+            if declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
+                _close_connection(connections, key)
+                raise CheckFailure("response exceeds 2 MiB limit")
+
+            chunks = []
+            size = 0
+            try:
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        _close_connection(connections, key)
+                        raise CheckFailure("response timeout")
+                    if conn.sock is not None:
+                        conn.sock.settimeout(remaining)
+                    chunk = response.read1(min(65536, MAX_RESPONSE_BYTES + 1 - size))
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    size += len(chunk)
+                    if size > MAX_RESPONSE_BYTES:
+                        _close_connection(connections, key)
+                        raise CheckFailure("response exceeds 2 MiB limit")
+            except (TimeoutError, socket.timeout):
+                _close_connection(connections, key)
+                raise CheckFailure("response timeout") from None
+            except CheckFailure:
+                _close_connection(connections, key)
+                raise
+            except (OSError, ValueError, HTTPException):
+                _close_connection(connections, key)
+                raise CheckFailure("network request failed") from None
+
+            if response.will_close:
+                _close_connection(connections, key)
+            return status, resp_headers, b"".join(chunks)
+    except CheckFailure:
+        raise
+    except (TimeoutError, socket.timeout):
+        raise CheckFailure("request timeout") from None
+    except (OSError, ValueError, HTTPException):
+        raise CheckFailure("network request failed") from None
+
+
+class _WorkerProcess:
+    """Reusable killable subprocess bounding DNS, headers, redirects, and body reads."""
+
+    def __init__(self):
+        self.proc = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "--_fetch-worker-loop"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            bufsize=0,
+        )
+        self._buf = bytearray()
+        self.alive = True
+
+    def kill(self):
+        self.alive = False
+        if self.proc.poll() is None:
+            try:
+                self.proc.kill()
+            except OSError:
+                pass
+        for stream in (self.proc.stdin, self.proc.stdout):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+        try:
+            self.proc.wait(timeout=1)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    def close(self):
+        self.alive = False
+        if self.proc.stdin is not None:
+            try:
+                self.proc.stdin.close()
+            except OSError:
+                pass
+        if self.proc.stdout is not None:
+            try:
+                self.proc.stdout.close()
+            except OSError:
+                pass
+        try:
+            self.proc.wait(timeout=0.5)
+        except (OSError, subprocess.TimeoutExpired):
+            self.kill()
+
+    def fetch(self, url, timeout, follow, deadline):
+        if not self.alive or self.proc.poll() is not None:
+            self.kill()
+            raise CheckFailure("network request failed")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            self.kill()
+            raise CheckFailure("request timeout")
+        req_line = json.dumps(
+            {"url": url, "timeout": max(0.1, min(60.0, remaining)), "follow": bool(follow)},
+            separators=(",", ":"),
+        ).encode("utf-8") + b"\n"
+        try:
+            self.proc.stdin.write(req_line)
+            self.proc.stdin.flush()
+        except OSError:
+            self.kill()
+            raise CheckFailure("network request failed") from None
+
+        fd = self.proc.stdout.fileno()
+        while True:
+            newline = self._buf.find(b"\n")
+            if newline != -1:
+                line = bytes(self._buf[:newline])
+                del self._buf[:newline + 1]
+                return line
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self.kill()
+                raise CheckFailure("request timeout")
+            ready, _, _ = select.select([fd], [], [], remaining)
+            if not ready:
+                self.kill()
+                raise CheckFailure("request timeout")
+            try:
+                chunk = os.read(fd, 65536)
+            except OSError:
+                self.kill()
+                raise CheckFailure("network request failed") from None
+            if not chunk:
+                self.kill()
+                raise CheckFailure("network request failed")
+            self._buf.extend(chunk)
+
+
+_POOL_LOCK = threading.Lock()
+_IDLE_WORKERS: list[_WorkerProcess] = []
+
+
+def _acquire_worker():
+    with _POOL_LOCK:
+        while _IDLE_WORKERS:
+            worker = _IDLE_WORKERS.pop()
+            if worker.alive and worker.proc.poll() is None:
+                return worker
+            worker.kill()
+    try:
+        return _WorkerProcess()
+    except OSError:
+        raise CheckFailure("network request failed") from None
+
+
+def _release_worker(worker):
+    if not worker.alive or worker.proc.poll() is not None:
+        worker.kill()
+        return
+    with _POOL_LOCK:
+        if len(_IDLE_WORKERS) < MAX_WORKERS:
+            _IDLE_WORKERS.append(worker)
+            return
+    worker.close()
+
+
+def _shutdown_workers():
+    with _POOL_LOCK:
+        workers = list(_IDLE_WORKERS)
+        _IDLE_WORKERS.clear()
+    for worker in workers:
+        worker.close()
+
+
+atexit.register(_shutdown_workers)
+
+
+def _fetch(opener, url, origin, timeout, follow=True):
+    """Bound DNS, headers, redirects and body reads with a reusable killable worker.
+
+    A socket's inactivity timeout cannot bound trickled headers. Each worker is
+    a reusable Python subprocess with HTTP/1.1 keep-alive; if a request exceeds
+    its hard deadline, the worker process is immediately killed and reaped.
     """
     if _origin(url) != origin:
         raise CheckFailure("cross-origin redirect refused")
+    deadline = time.monotonic() + timeout
+    worker = _acquire_worker()
     try:
-        run = subprocess.run(
-            [sys.executable, str(Path(__file__).resolve()), "--_fetch-worker", url, str(timeout)]
-            + ([] if follow else ["first-hop"]),
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout, check=False,
-        )
-    except subprocess.TimeoutExpired:
-        raise CheckFailure("request timeout") from None
-    except OSError:
-        raise CheckFailure("network request failed") from None
+        raw_line = worker.fetch(url, timeout, follow, deadline)
+    except CheckFailure:
+        worker.kill()
+        raise
+    _release_worker(worker)
     try:
-        if run.returncode != 0:
-            raise ValueError("worker failed")
-        payload = json.loads(run.stdout)
+        payload = json.loads(raw_line)
         if "error" in payload:
             raise CheckFailure(payload["error"])
         body = base64.b64decode(payload["body"], validate=True)
@@ -365,8 +636,46 @@ def _fetch(opener, url, origin, timeout, follow=True):
         raise CheckFailure("network request failed") from None
 
 
+def _fetch_worker_loop():
+    """Persistent worker loop reading NDJSON GET requests from stdin."""
+    connections = {}
+    ssl_context = ssl.create_default_context()
+    try:
+        for raw_line in sys.stdin:
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                req = json.loads(line)
+                url = req["url"]
+                timeout = _timeout(req["timeout"])
+                follow = bool(req.get("follow", True))
+                parsed = urlsplit(url)
+                validate_base_url(urlunsplit((parsed.scheme, parsed.netloc, "", "", "")))
+                status, headers, body = _fetch_keepalive(
+                    connections, ssl_context, url, _origin(url), timeout, follow=follow
+                )
+                payload = {
+                    "status": status,
+                    "content_type": headers.get("Content-Type", "text/plain"),
+                    "body": base64.b64encode(body).decode("ascii"),
+                }
+                if not follow and status in REDIRECT_STATUSES:
+                    payload["location"] = headers.get("Location", "")
+            except CheckFailure as error:
+                payload = {"error": str(error)}
+            except Exception:
+                payload = {"error": "network request failed"}
+            sys.stdout.write(json.dumps(payload, separators=(",", ":")) + "\n")
+            sys.stdout.flush()
+    finally:
+        for key in list(connections):
+            _close_connection(connections, key)
+    return 0
+
+
 def _fetch_worker(argv):
-    """Private pipe protocol; served content never reaches the normal CLI log."""
+    """Single-shot pipe protocol retained for compatibility."""
     try:
         if len(argv) not in (2, 3) or (len(argv) == 3 and argv[2] != "first-hop"):
             raise CheckFailure("network request failed")
@@ -438,54 +747,81 @@ def verify_release(base_url, root=ROOT, timeout=10):
     # No cookie handler, JavaScript engine, proxy, or automatic redirect handler.
     opener = build_opener(ProxyHandler({}), _NoRedirect())
     origin = _origin(base_url)
+
+    tasks = []
     for route, expected in pages.items():
         result.checked_pages += 1
-        label = f"page {route}"
-        try:
-            response = _fetch(opener, base_url + route, origin, timeout)
-            _check_page(result, label, response, expected, {200, 404} if route == "/404.html" else {200},
-                        booking=route in BOOKING_ROUTES)
-        except CheckFailure as error:
-            result.errors.append(f"{label}: {error}")
+        tasks.append(("page", route, base_url + route, True, expected))
     for reference, expected_hash in assets.items():
         result.checked_assets += 1
-        label = f"asset {urlsplit(reference).path}"
+        tasks.append(("asset", reference, base_url + reference, True, expected_hash))
+    for source, destination, expected_status in redirects:
+        result.checked_redirects += 1
+        tasks.append(("redirect", source, f"{base_url}{source}?{REDIRECT_PROBE_QUERY}", False, (destination, expected_status)))
+    result.checked_not_found = True
+    tasks.append(("not_found", NOT_FOUND_ROUTE, base_url + NOT_FOUND_ROUTE, True, pages["/404.html"]))
+
+    def run_task(task):
+        _, _, url, follow, _ = task
         try:
-            status, headers, body = _fetch(opener, base_url + reference, origin, timeout)
+            return _fetch(opener, url, origin, timeout, follow=follow), None
+        except CheckFailure as error:
+            return None, error
+
+    is_loopback = origin[1] in {"127.0.0.1", "localhost", "::1"}
+    worker_count = 1 if is_loopback else min(MAX_WORKERS, max(1, len(tasks)))
+    if worker_count > 1:
+        with ThreadPoolExecutor(max_workers=worker_count) as executor:
+            outcomes = list(executor.map(run_task, tasks))
+    else:
+        outcomes = [run_task(task) for task in tasks]
+
+    for (kind, key, _, _, expected_data), (response, error) in zip(tasks, outcomes):
+        if kind == "page":
+            label = f"page {key}"
+            if error is not None:
+                result.errors.append(f"{label}: {error}")
+            else:
+                _check_page(result, label, response, expected_data,
+                            {200, 404} if key == "/404.html" else {200},
+                            booking=key in BOOKING_ROUTES)
+        elif kind == "asset":
+            label = f"asset {urlsplit(key).path}"
+            if error is not None:
+                result.errors.append(f"{label}: {error}")
+                continue
+            status, headers, body = response
             if status != 200:
                 result.errors.append(f"{label}: HTTP {status}; expected 200")
                 continue
-            types = {"text/css"} if urlsplit(reference).path.endswith(".css") else JAVASCRIPT_TYPES
+            types = {"text/css"} if urlsplit(key).path.endswith(".css") else JAVASCRIPT_TYPES
             if headers.get_content_type() not in types:
                 result.errors.append(f"{label}: Content-Type does not match CSS/JavaScript")
-            if hashlib.sha256(body).digest() != expected_hash:
+            if hashlib.sha256(body).digest() != expected_data:
                 result.errors.append(f"{label}: SHA-256 bytes differ from local source")
-        except CheckFailure as error:
-            result.errors.append(f"{label}: {error}")
-    for source, destination, expected_status in redirects:
-        result.checked_redirects += 1
-        label = f"redirect {source}"
-        try:
-            status, headers, _ = _fetch(opener, f"{base_url}{source}?{REDIRECT_PROBE_QUERY}", origin, timeout,
-                                        follow=False)
+        elif kind == "redirect":
+            destination, expected_status = expected_data
+            label = f"redirect {key}"
+            if error is not None:
+                result.errors.append(f"{label}: {error}")
+                continue
+            status, headers, _ = response
             if status != expected_status:
                 result.errors.append(f"{label}: HTTP {status}; expected {expected_status} to {destination}")
                 continue
-            target = urlsplit(urljoin(base_url + source, headers.get("Location", "")))
+            target = urlsplit(urljoin(base_url + key, headers.get("Location", "")))
             if _origin(urlunsplit((target.scheme, target.netloc, "", "", ""))) != origin:
                 result.errors.append(f"{label}: redirect leaves the site origin")
             elif target.path != destination:
                 result.errors.append(f"{label}: redirects to {target.path}; expected {destination}")
             elif target.query != REDIRECT_PROBE_QUERY:
                 result.errors.append(f"{label}: query string is not kept")
-        except CheckFailure as error:
-            result.errors.append(f"{label}: {error}")
-    result.checked_not_found = True
-    try:
-        response = _fetch(opener, base_url + NOT_FOUND_ROUTE, origin, timeout)
-        _check_page(result, f"missing route {NOT_FOUND_ROUTE}", response, pages["/404.html"], {404})
-    except CheckFailure as error:
-        result.errors.append(f"missing route {NOT_FOUND_ROUTE}: {error}")
+        elif kind == "not_found":
+            label = f"missing route {NOT_FOUND_ROUTE}"
+            if error is not None:
+                result.errors.append(f"{label}: {error}")
+            else:
+                _check_page(result, label, response, expected_data, {404})
     return result
 
 
@@ -504,7 +840,10 @@ def main(argv=None):
     parser.add_argument("--timeout", type=float, default=10,
                         help="Hard deadline per GET including redirects/startup, seconds (0.1–60; default 10)")
     args = parser.parse_args(argv)
-    result = verify_release(args.base_url, root=args.root, timeout=args.timeout)
+    try:
+        result = verify_release(args.base_url, root=args.root, timeout=args.timeout)
+    finally:
+        _shutdown_workers()
     state = "FAIL" if result.errors else "PASS"
     print(f"{state}: {result.checked_pages} public pages, {result.checked_assets} shared assets, "
           f"{int(result.checked_not_found)} missing route, {result.checked_redirects} redirects; "
@@ -515,6 +854,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--_fetch-worker-loop":
+        raise SystemExit(_fetch_worker_loop())
     if len(sys.argv) > 1 and sys.argv[1] == "--_fetch-worker":
         raise SystemExit(_fetch_worker(sys.argv[2:]))
     raise SystemExit(main())
