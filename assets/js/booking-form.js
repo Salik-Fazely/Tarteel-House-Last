@@ -256,6 +256,8 @@
     '/online-quran-classes-for-kids-in-the-uk': 'United Kingdom',
     '/online-quran-classes-for-kids-in-canada': 'Canada',
     '/online-quran-classes-for-kids-in-australia': 'Australia',
+    '/online-quran-classes-for-kids-in-the-netherlands': 'Netherlands',
+    '/online-quran-classes-for-kids-in-sweden': 'Sweden',
   };
 
   function preselectLanguage(win, doc) {

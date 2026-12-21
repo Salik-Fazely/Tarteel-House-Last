@@ -225,6 +225,8 @@ class TrustSafeguardingPatchTests(unittest.TestCase):
             "online-quran-classes-for-kids-in-canada/index.html",
             "online-quran-classes-for-kids-in-europe/index.html",
             "online-quran-classes-for-kids-in-germany/index.html",
+            "online-quran-classes-for-kids-in-sweden/index.html",
+            "online-quran-classes-for-kids-in-the-netherlands/index.html",
             "online-quran-classes-for-kids-in-the-uk/index.html",
             "online-quran-classes-for-kids-in-the-us/index.html",
             "female-quran-teacher-for-kids/index.html",

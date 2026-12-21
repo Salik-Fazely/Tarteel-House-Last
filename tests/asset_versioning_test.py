@@ -15,7 +15,7 @@ VERSIONED_ASSETS = {
     "/assets/js/main.js",
 }
 MAIN_VERSION = "20261221-1"
-BOOKING_FORM_VERSION = "20261221-1"
+BOOKING_FORM_VERSION = "20261222-1"
 BOOKING_PAGES = (
     "book-trial/index.html",
     "fa/book-trial/index.html",
@@ -40,7 +40,7 @@ class AssetVersioningTests(unittest.TestCase):
     def test_every_public_page_uses_the_current_version_for_each_shared_asset(self):
         pages = [path for path in ROOT.rglob("*.html")
                  if "<!-- SHARED FOOTER:START -->" in path.read_text(encoding="utf-8")]
-        self.assertEqual(52, len(pages))
+        self.assertEqual(54, len(pages))
         for page in pages:
             with self.subTest(page=str(page.relative_to(ROOT))):
                 parser = AssetParser()

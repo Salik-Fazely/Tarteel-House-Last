@@ -35,6 +35,8 @@ CANONICAL_PAGES = (
     "online-quran-classes-for-kids-in-canada/index.html",
     "online-quran-classes-for-kids-in-europe/index.html",
     "online-quran-classes-for-kids-in-germany/index.html",
+    "online-quran-classes-for-kids-in-sweden/index.html",
+    "online-quran-classes-for-kids-in-the-netherlands/index.html",
     "online-quran-classes-for-kids-in-the-uk/index.html",
     "online-quran-classes-for-kids-in-the-us/index.html",
     "pricing/index.html",
@@ -111,6 +113,26 @@ class FontLoadingTest(unittest.TestCase):
                 self.assertLess(google_preconnects[0], font_links[0][0])
                 self.assertLess(gstatic_preconnects[0], font_links[0][0])
                 self.assertLess(font_links[0][0], local_stylesheets[0])
+
+    def test_persian_pages_load_only_vazirmatn_and_amiri(self):
+        expected = (
+            "https://fonts.googleapis.com/css2?"
+            "family=Amiri:wght@400;700&"
+            "family=Vazirmatn:wght@400;500;600;700&display=swap"
+        )
+        fa_pages = sorted((ROOT / "fa").rglob("index.html"))
+        self.assertEqual(8, len(fa_pages))
+        for page in fa_pages:
+            rel = str(page.relative_to(ROOT))
+            with self.subTest(page=rel):
+                links = parse_links(rel)
+                font_links = [
+                    link["href"]
+                    for link in links
+                    if link.get("rel") == "stylesheet"
+                    and link.get("href", "").startswith("https://fonts.googleapis.com/css2?")
+                ]
+                self.assertEqual([expected], font_links)
 
 
 if __name__ == "__main__":
