@@ -374,6 +374,14 @@ class FocusContrastAndMotionTests(unittest.TestCase):
             r"\.chip-control\[type=['\"]radio['\"]\]:checked\s*\+\s*\.chip::before\s*\{[^}]*box-shadow:",
         )
 
+    def test_final_cta_text_links_use_high_contrast_ivory(self):
+        ivory = rgb(css_token(self.source, "ivory"))
+        ink = rgb(css_token(self.source, "ink"))
+        self.assertGreaterEqual(contrast(ivory, ink), 4.5)
+        final_cta_link = re.search(r"\.final-cta\s+\.text-link\s*\{(?P<body>[^}]+)\}", self.source)
+        self.assertIsNotNone(final_cta_link)
+        self.assertIn("color: var(--ivory);", final_cta_link.group("body"))
+
     def test_reduced_motion_forces_immediate_static_visibility(self):
         marker = "@media (prefers-reduced-motion: reduce)"
         self.assertIn(marker, self.source)
@@ -385,6 +393,19 @@ class FocusContrastAndMotionTests(unittest.TestCase):
         )
         self.assertRegex(reduced, r"body\.is-leaving\s*\{[^}]*opacity:\s*1;")
         self.assertIn("@media (prefers-reduced-motion: no-preference)", self.source)
+
+    def test_form_inputs_prevent_ios_auto_zoom_and_print_styles_reveal_content(self):
+        form_input = re.search(r"\.form-input\s*\{(?P<body>[^}]+)\}", self.source)
+        self.assertIsNotNone(form_input)
+        self.assertIn("font-size: 1rem;", form_input.group("body"))
+        self.assertIn("@media print", self.source)
+        print_block = self.source[self.source.index("@media print") :]
+        self.assertIn(".reveal-section", print_block)
+        self.assertIn("opacity: 1 !important;", print_block)
+        self.assertIn(".consent-banner", print_block)
+        fa_booking = (ROOT / "fa/book-trial/index.html").read_text(encoding="utf-8")
+        self.assertIn('<bdi dir="ltr">+49 170 000 0000</bdi>', fa_booking)
+        self.assertIn('<bdi dir="ltr">0049</bdi>', fa_booking)
 
 
 if __name__ == "__main__":

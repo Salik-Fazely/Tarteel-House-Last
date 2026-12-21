@@ -139,8 +139,8 @@
       successStatus: 'درخواست شما ثبت شد. در حال باز کردن صفحه بعدی…',
       genericError: 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید یا در واتس‌اپ به ما پیام دهید.',
       chooseDayError: 'لطفاً دست‌کم یک روز مناسب انتخاب کنید.',
-      whatsappError: 'شماره واتس‌اپ را با کد کشور وارد کنید، مثلاً +49 170 000 0000.',
-      addCountryCode: code => `افزودن کد ${code}`,
+      whatsappError: 'شماره واتس‌اپ را با کد کشور وارد کنید، مثلاً \u2066+49 170 000 0000\u2069.',
+      addCountryCode: code => `افزودن کد \u2066${code}\u2069`,
       errors: {
         retryConflict: 'درخواست اولیه شما پیش‌تر ثبت شده است و این تغییرات جدید ذخیره نشد. برای اصلاح جزئیات، لطفاً در واتس‌اپ به ما پیام دهید.',
         legacyRetry: 'درخواست اولیه شما پیش‌تر ثبت شده است، اما نتوانستیم این جزئیات را تطبیق دهیم. پیش از ارسال مجدد، لطفاً در واتس‌اپ به ما پیام دهید.',
@@ -166,7 +166,7 @@
       genericError: 'Başvurunuz tamamlanamadı. Lütfen tekrar deneyiniz veya WhatsApp’tan bize yazınız.',
       chooseDayError: 'Lütfen en az bir uygun gün seçiniz.',
       whatsappError: 'Lütfen ülke koduyla bir WhatsApp numarası giriniz, örneğin +49 170 000 0000.',
-      addCountryCode: code => `${code} ülke kodunu ekle`,
+      addCountryCode: code => `${code} ülke kodunu ekleyin`,
       errors: {
         retryConflict: 'İlk başvurunuz zaten alındı; bu yeni değişiklikler kaydedilmedi. Bilgilerinizi güncellemek için lütfen WhatsApp’tan bize yazınız.',
         legacyRetry: 'İlk başvurunuz zaten alındı ancak bu bilgiler doğrulanamadı. Yeniden göndermeden önce lütfen WhatsApp’tan bize yazınız.',
@@ -248,6 +248,16 @@
     return localized;
   }
 
+  const REFERRER_COUNTRY_MAP = {
+    '/online-quran-classes-for-kids-in-germany': 'Germany',
+    '/tr/almanya-online-kuran-dersi': 'Germany',
+    '/fa/alman-va-oroupa': 'Germany',
+    '/online-quran-classes-for-kids-in-the-us': 'United States',
+    '/online-quran-classes-for-kids-in-the-uk': 'United Kingdom',
+    '/online-quran-classes-for-kids-in-canada': 'Canada',
+    '/online-quran-classes-for-kids-in-australia': 'Australia',
+  };
+
   function preselectLanguage(win, doc) {
     try {
       const raw = new URL(win.location.href).searchParams.get('lang');
@@ -256,11 +266,9 @@
         const ref = new URL(doc.referrer);
         if (ref.origin === win.location.origin) {
           const path = ref.pathname.replace(/\/+$/, '');
-          if (path === '/fa' || path === '/fa/amoozesh-rokhani-quran-koodakan' ||
-              path === '/fa/ramadan' || path === '/quran-classes-in-farsi-and-dari') {
+          if (path === '/fa' || path.startsWith('/fa/') || path === '/quran-classes-in-farsi-and-dari') {
             canonical = 'persian';
-          } else if (path === '/tr' || path === '/tr/cocuklar-icin-online-elifba' ||
-              path === '/tr/ramazan' || path === '/quran-classes-in-turkish') {
+          } else if (path === '/tr' || path.startsWith('/tr/') || path === '/quran-classes-in-turkish') {
             canonical = 'turkish';
           }
         }
@@ -280,12 +288,9 @@
       if (!raw && typeof doc.referrer === 'string' && doc.referrer) {
         const ref = new URL(doc.referrer);
         if (ref.origin === win.location.origin) {
-          if (ref.pathname === '/online-quran-classes-for-kids-in-germany/' ||
-              ref.pathname === '/online-quran-classes-for-kids-in-germany') {
-            canonical = 'Germany';
-          } else if (ref.pathname === '/online-quran-classes-for-kids-in-the-us/' ||
-              ref.pathname === '/online-quran-classes-for-kids-in-the-us') {
-            canonical = 'United States';
+          const path = ref.pathname.replace(/\/+$/, '');
+          if (Object.prototype.hasOwnProperty.call(REFERRER_COUNTRY_MAP, path)) {
+            canonical = REFERRER_COUNTRY_MAP[path];
           }
         }
       }
@@ -351,6 +356,18 @@
     const whatsappCodeHelper = doc.getElementById('whatsapp-code-helper');
     const whatsappErrorEl = doc.getElementById('whatsapp-error');
     const preferredDaysErrorEl = doc.getElementById('preferred-days-error');
+    const preferredDaysFieldset =
+      preferredDaysErrorEl && typeof preferredDaysErrorEl.closest === 'function'
+        ? preferredDaysErrorEl.closest('fieldset')
+        : null;
+    const whatsappBaseDescribedBy =
+      whatsappInput && typeof whatsappInput.getAttribute === 'function'
+        ? (whatsappInput.getAttribute('aria-describedby') || '')
+        : '';
+    const preferredDaysBaseDescribedBy =
+      preferredDaysFieldset && typeof preferredDaysFieldset.getAttribute === 'function'
+        ? (preferredDaysFieldset.getAttribute('aria-describedby') || '')
+        : '';
     const defaultWhatsappPlaceholder = whatsappInput ? (whatsappInput.placeholder || '') : '';
     const pendingFieldGroups = Array.from(trialForm.querySelectorAll('.form-group-section, .form-consent'));
     const initialInertStates = pendingFieldGroups.map(group => Boolean(group.inert));
@@ -374,6 +391,21 @@
       if (!element) return;
       element.textContent = message || '';
       element.hidden = !message;
+    }
+
+    function syncErrorAria(target, baseDescribedBy, errorId, hasError, { includeInvalid = true } = {}) {
+      if (!target) return;
+      if (includeInvalid && typeof target.setAttribute === 'function' && typeof target.removeAttribute === 'function') {
+        if (hasError) target.setAttribute('aria-invalid', 'true');
+        else target.removeAttribute('aria-invalid');
+      }
+      if (errorId && typeof target.setAttribute === 'function' && typeof target.removeAttribute === 'function') {
+        const tokens = baseDescribedBy.split(/\s+/).filter(Boolean);
+        if (hasError && !tokens.includes(errorId)) tokens.push(errorId);
+        const nextValue = tokens.join(' ');
+        if (nextValue) target.setAttribute('aria-describedby', nextValue);
+        else target.removeAttribute('aria-describedby');
+      }
     }
 
     function setFieldsPending(pending) {
@@ -419,8 +451,12 @@
       preferredDayInputs[0].setCustomValidity(hasSelectedDay ? '' : copy.chooseDayError);
       if (hasSelectedDay) {
         setInlineError(preferredDaysErrorEl, '');
+        syncErrorAria(preferredDayInputs[0], '', '', false);
+        syncErrorAria(preferredDaysFieldset, preferredDaysBaseDescribedBy, 'preferred-days-error', false, { includeInvalid: false });
       } else if (showInline) {
         setInlineError(preferredDaysErrorEl, copy.chooseDayError);
+        syncErrorAria(preferredDayInputs[0], '', '', true);
+        syncErrorAria(preferredDaysFieldset, preferredDaysBaseDescribedBy, 'preferred-days-error', true, { includeInvalid: false });
       }
     }
 
@@ -468,8 +504,10 @@
       if (!message) {
         whatsappErrorVisible = false;
         setInlineError(whatsappErrorEl, '');
+        syncErrorAria(whatsappInput, whatsappBaseDescribedBy, 'whatsapp-error', false);
       } else if (whatsappErrorVisible) {
         setInlineError(whatsappErrorEl, message);
+        syncErrorAria(whatsappInput, whatsappBaseDescribedBy, 'whatsapp-error', true);
       }
       syncWhatsappCodeHelper();
     }

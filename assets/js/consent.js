@@ -59,8 +59,8 @@
       body: 'Web sitesi kullanımını anlamak ve başarılı deneme dersi başvurularını ölçmek için isteğe bağlı ölçüm teknolojileri kullanıyoruz. Ölçümü kabul edebilir veya reddedebilirsiniz; tercihinizi dilediğiniz zaman değiştirebilirsiniz.',
       privacyLabel: 'Gizlilik Politikası (İngilizce)',
       privacyHreflang: 'en',
-      accept: 'Ölçümü kabul et',
-      reject: 'Ölçümü reddet',
+      accept: 'Ölçümü kabul edin',
+      reject: 'Ölçümü reddedin',
       settings: 'Çerez ayarları',
     },
   };

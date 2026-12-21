@@ -342,11 +342,20 @@ class PersianPageTests(unittest.TestCase):
         self.assertEqual("fa", fa_book.html_attrs.get("lang"))
         self.assertEqual("rtl", fa_book.html_attrs.get("dir"))
         self.assertEqual("rtl", fa_book.main_attrs.get("dir"))
-        fa_read = parse("fa/amoozesh-rokhani-quran-koodakan/index.html")
-        self.assertEqual("fa", fa_read.html_attrs.get("lang"))
-        self.assertEqual("rtl", fa_read.html_attrs.get("dir"))
-        self.assertEqual("rtl", fa_read.main_attrs.get("dir"))
-        self.assertIn("/fa/book-trial/", fa_read.hrefs)
+        for fa_sub in (
+            "fa/amoozesh-rokhani-quran-koodakan/index.html",
+            "fa/tajweed-koodakan/index.html",
+            "fa/hifz-quran-koodakan/index.html",
+            "fa/alman-va-oroupa/index.html",
+        ):
+            fa_read = parse(fa_sub)
+            self.assertEqual("fa", fa_read.html_attrs.get("lang"), fa_sub)
+            self.assertEqual("rtl", fa_read.html_attrs.get("dir"), fa_sub)
+            self.assertEqual("rtl", fa_read.main_attrs.get("dir"), fa_sub)
+            self.assertTrue(
+                any(href.startswith("/fa/book-trial/") for href in fa_read.hrefs),
+                fa_sub,
+            )
         fa_success = parse("fa/success/index.html")
         self.assertEqual("fa", fa_success.html_attrs.get("lang"))
         self.assertEqual("rtl", fa_success.html_attrs.get("dir"))
@@ -355,9 +364,22 @@ class PersianPageTests(unittest.TestCase):
 
         tr_book = parse("tr/book-trial/index.html")
         self.assertEqual("tr", tr_book.html_attrs.get("lang"))
-        tr_elifba = parse("tr/cocuklar-icin-online-elifba/index.html")
-        self.assertEqual("tr", tr_elifba.html_attrs.get("lang"))
-        self.assertIn("/tr/book-trial/", tr_elifba.hrefs)
+        for tr_sub in (
+            "tr/cocuklar-icin-online-elifba/index.html",
+            "tr/cocuklar-icin-tecvid-ve-kuran-okuma/index.html",
+            "tr/cocuklar-icin-kisa-sure-ezberi/index.html",
+            "tr/almanya-online-kuran-dersi/index.html",
+        ):
+            tr_page = parse(tr_sub)
+            self.assertEqual("tr", tr_page.html_attrs.get("lang"), tr_sub)
+            self.assertTrue(
+                any(href.startswith("/tr/book-trial/") for href in tr_page.hrefs),
+                tr_sub,
+            )
+            for link in parse_chrome(tr_sub).links:
+                if link["attrs"]["href"].startswith("/tr/book-trial/"):
+                    label = link_text(link)
+                    self.assertNotRegex(label, r"(?:\bal|\bbaşla|\bdene)$", f"{tr_sub}: {label}")
         tr_success = parse("tr/success/index.html")
         self.assertEqual("tr", tr_success.html_attrs.get("lang"))
         self.assertIn("/tr/", tr_success.hrefs)

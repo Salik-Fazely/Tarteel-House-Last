@@ -28,8 +28,11 @@ BREADCRUMB_PAGES = {
     "tajweed-classes-for-kids/index.html": "/tajweed-classes-for-kids/",
     "quran-memorization-for-kids/index.html": "/quran-memorization-for-kids/",
     "ramadan-quran-classes-for-kids/index.html": "/ramadan-quran-classes-for-kids/",
+    "online-quran-classes-for-kids-in-australia/index.html": "/online-quran-classes-for-kids-in-australia/",
+    "online-quran-classes-for-kids-in-canada/index.html": "/online-quran-classes-for-kids-in-canada/",
     "online-quran-classes-for-kids-in-europe/index.html": "/online-quran-classes-for-kids-in-europe/",
     "online-quran-classes-for-kids-in-germany/index.html": "/online-quran-classes-for-kids-in-germany/",
+    "online-quran-classes-for-kids-in-the-uk/index.html": "/online-quran-classes-for-kids-in-the-uk/",
     "online-quran-classes-for-kids-in-the-us/index.html": "/online-quran-classes-for-kids-in-the-us/",
     "online-quran-classes-vs-apps/index.html": "/online-quran-classes-vs-apps/",
     "female-quran-teacher-for-kids/index.html": "/female-quran-teacher-for-kids/",
@@ -149,7 +152,7 @@ class StructuredDataTests(unittest.TestCase):
             ],
             organization["sameAs"],
         )
-        self.assertEqual(["Europe", "United States", "Canada"], organization["areaServed"])
+        self.assertEqual(["Europe", "United States", "Canada", "Australia"], organization["areaServed"])
         self.assertIn("across Europe, the United States, and Canada", read("about/index.html"))
         # Tarteel House teaches online only and publishes no postal address.
         self.assertNotIn("address", organization)
@@ -170,8 +173,11 @@ class StructuredDataTests(unittest.TestCase):
             "tajweed-classes-for-kids/index.html",
             "quran-memorization-for-kids/index.html",
             "ramadan-quran-classes-for-kids/index.html",
+            "online-quran-classes-for-kids-in-australia/index.html",
+            "online-quran-classes-for-kids-in-canada/index.html",
             "online-quran-classes-for-kids-in-europe/index.html",
             "online-quran-classes-for-kids-in-germany/index.html",
+            "online-quran-classes-for-kids-in-the-uk/index.html",
             "online-quran-classes-for-kids-in-the-us/index.html",
         )
         for relative in course_pages:
@@ -197,7 +203,7 @@ class StructuredDataTests(unittest.TestCase):
             with self.subTest(page=relative):
                 service = node(relative, "Service")
                 self.assertEqual(ORGANIZATION_ID, service["provider"]["@id"])
-                self.assertEqual(["Europe", "United States", "Canada"], service["areaServed"])
+                self.assertEqual(["Europe", "United States", "Canada", "Australia"], service["areaServed"])
                 self.assertEqual(
                     (5, 16),
                     (service["audience"]["suggestedMinAge"], service["audience"]["suggestedMaxAge"]),
@@ -222,10 +228,16 @@ class StructuredDataTests(unittest.TestCase):
     def test_09_localized_subpages_publish_valid_breadcrumbs_and_courses(self):
         localized_breadcrumbs = (
             ("fa/book-trial/index.html", "/fa/", "/fa/book-trial/"),
+            ("fa/alman-va-oroupa/index.html", "/fa/", "/fa/alman-va-oroupa/"),
             ("fa/amoozesh-rokhani-quran-koodakan/index.html", "/fa/", "/fa/amoozesh-rokhani-quran-koodakan/"),
+            ("fa/hifz-quran-koodakan/index.html", "/fa/", "/fa/hifz-quran-koodakan/"),
             ("fa/ramadan/index.html", "/fa/", "/fa/ramadan/"),
+            ("fa/tajweed-koodakan/index.html", "/fa/", "/fa/tajweed-koodakan/"),
             ("tr/book-trial/index.html", "/tr/", "/tr/book-trial/"),
+            ("tr/almanya-online-kuran-dersi/index.html", "/tr/", "/tr/almanya-online-kuran-dersi/"),
+            ("tr/cocuklar-icin-kisa-sure-ezberi/index.html", "/tr/", "/tr/cocuklar-icin-kisa-sure-ezberi/"),
             ("tr/cocuklar-icin-online-elifba/index.html", "/tr/", "/tr/cocuklar-icin-online-elifba/"),
+            ("tr/cocuklar-icin-tecvid-ve-kuran-okuma/index.html", "/tr/", "/tr/cocuklar-icin-tecvid-ve-kuran-okuma/"),
             ("tr/ramazan/index.html", "/tr/", "/tr/ramazan/"),
         )
         for relative, parent_path, url_path in localized_breadcrumbs:
@@ -239,9 +251,15 @@ class StructuredDataTests(unittest.TestCase):
                 )
 
         for relative, expected_lang, trial_url in (
+            ("fa/alman-va-oroupa/index.html", "fa", BASE + "/fa/book-trial/"),
             ("fa/amoozesh-rokhani-quran-koodakan/index.html", "fa", BASE + "/fa/book-trial/"),
+            ("fa/hifz-quran-koodakan/index.html", "fa", BASE + "/fa/book-trial/"),
             ("fa/ramadan/index.html", "fa", BASE + "/fa/book-trial/"),
+            ("fa/tajweed-koodakan/index.html", "fa", BASE + "/fa/book-trial/"),
+            ("tr/almanya-online-kuran-dersi/index.html", "tr", BASE + "/tr/book-trial/"),
+            ("tr/cocuklar-icin-kisa-sure-ezberi/index.html", "tr", BASE + "/tr/book-trial/"),
             ("tr/cocuklar-icin-online-elifba/index.html", "tr", BASE + "/tr/book-trial/"),
+            ("tr/cocuklar-icin-tecvid-ve-kuran-okuma/index.html", "tr", BASE + "/tr/book-trial/"),
             ("tr/ramazan/index.html", "tr", BASE + "/tr/book-trial/"),
         ):
             with self.subTest(course=relative):
@@ -277,6 +295,37 @@ class StructuredDataTests(unittest.TestCase):
             self.assertEqual(ORGANIZATION_ID, video["publisher"]["@id"])
             self.assertTrue(video["uploadDate"].startswith("2026-"))
             self.assertTrue(video["thumbnailUrl"].startswith("https://i.ytimg.com/vi/"))
+
+    def test_11_regional_faq_jsonld_matches_visible_headings_and_localized_team_truth(self):
+        import html as html_lib
+        regional_pages = (
+            "online-quran-classes-for-kids-in-germany/index.html",
+            "online-quran-classes-for-kids-in-the-us/index.html",
+            "online-quran-classes-for-kids-in-the-uk/index.html",
+            "online-quran-classes-for-kids-in-canada/index.html",
+            "online-quran-classes-for-kids-in-australia/index.html",
+            "fa/alman-va-oroupa/index.html",
+            "fa/hifz-quran-koodakan/index.html",
+            "fa/tajweed-koodakan/index.html",
+            "tr/almanya-online-kuran-dersi/index.html",
+            "tr/cocuklar-icin-kisa-sure-ezberi/index.html",
+            "tr/cocuklar-icin-tecvid-ve-kuran-okuma/index.html",
+        )
+        for relative in regional_pages:
+            with self.subTest(page=relative):
+                raw = read(relative)
+                faq = node(relative, "FAQPage")
+                visible_headings = {
+                    re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", "", h))).replace("\u2019", "'").strip()
+                    for h in re.findall(r'<h3 class="value-card__title">(.*?)</h3>', raw, re.S)
+                }
+                for entry in faq["mainEntity"]:
+                    q_name = entry["name"].replace("\u2019", "'").strip()
+                    self.assertIn(q_name, visible_headings, f"{relative} FAQ JSON-LD question missing from visible H3s: {q_name}")
+
+        self.assertNotIn("بیشتر معلمان", read("fa/index.html"))
+        self.assertNotIn("Öğretmenlerimizin çoğu", read("tr/index.html"))
+        self.assertIn("Türkçe ana sayfaya dönün", read("tr/success/index.html"))
 
 
 if __name__ == "__main__":

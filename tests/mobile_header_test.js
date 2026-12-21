@@ -72,12 +72,19 @@ function createFixture({ mobile = true, lang = 'en' } = {}) {
     },
   });
 
+  const langSwitchSummary = element({ tagName: 'SUMMARY', classes: ['lang-switch__button'] });
+  const langSwitch = element({ tagName: 'DETAILS', classes: ['lang-switch'] });
+  langSwitch.open = false;
+  langSwitch.querySelector = selector => (selector === '.lang-switch__button' ? langSwitchSummary : null);
+
   const document = {
     ...documentTarget,
     documentElement: { lang },
     activeElement: null,
     querySelectorAll(selector) {
-      return selector === '.nav__link' ? links : [];
+      if (selector === '.nav__link') return links;
+      if (selector === '.lang-switch') return [langSwitch];
+      return [];
     },
   };
 
@@ -143,7 +150,7 @@ function createFixture({ mobile = true, lang = 'en' } = {}) {
   vm.runInNewContext(source, { document, window, URL });
   document.dispatch('DOMContentLoaded');
 
-  return { document, firstLink, mobileQuery, navMenu, navToggle, window };
+  return { document, firstLink, langSwitch, langSwitchSummary, mobileQuery, navMenu, navToggle, window };
 }
 
 
@@ -238,4 +245,30 @@ test('mobile menu toggle uses localized Persian and Turkish aria-labels', () => 
   assert.equal(tr.navToggle.getAttribute('aria-label'), 'Gezinme menüsünü aç');
   tr.navToggle.dispatch('click');
   assert.equal(tr.navToggle.getAttribute('aria-label'), 'Gezinme menüsünü kapat');
+});
+
+test('vertical resize within mobile viewport keeps an open mobile menu open', () => {
+  const { navMenu, navToggle, window } = createFixture({ mobile: true });
+  navToggle.dispatch('click');
+  assert.equal(navMenu.classList.contains('is-open'), true);
+
+  window.dispatch('resize');
+
+  assert.equal(navMenu.classList.contains('is-open'), true);
+  assert.equal(navToggle.getAttribute('aria-expanded'), 'true');
+});
+
+test('Escape closes an open language switcher and returns focus to its summary button', () => {
+  const { document, langSwitch, langSwitchSummary } = createFixture();
+  langSwitch.open = true;
+  let stopped = false;
+
+  langSwitch.dispatch('keydown', {
+    key: 'Escape',
+    stopPropagation() { stopped = true; },
+  });
+
+  assert.equal(langSwitch.open, false);
+  assert.equal(stopped, true);
+  assert.equal(document.activeElement, langSwitchSummary);
 });

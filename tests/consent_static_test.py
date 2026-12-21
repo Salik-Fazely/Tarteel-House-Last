@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CONSENT_SCRIPT = '<script src="/assets/js/consent.js?v=20261130-1"></script>'
+CONSENT_SCRIPT = '<script src="/assets/js/consent.js?v=20261221-1"></script>'
 GA_PATTERNS = (
     "googletagmanager.com",
     "google-analytics.com",
@@ -42,13 +42,13 @@ class LinkParser(HTMLParser):
 class ConsentStaticTests(unittest.TestCase):
     def test_all_public_pages_use_the_shared_consent_module(self):
         pages = public_pages()
-        self.assertEqual(43, len(pages))
+        self.assertEqual(52, len(pages))
 
         for page in pages:
             source = page.read_text(encoding="utf-8")
             relative = page.relative_to(ROOT)
             self.assertEqual(1, source.count(CONSENT_SCRIPT), relative)
-            self.assertLess(source.index(CONSENT_SCRIPT), source.index('<script src="/assets/js/main.js?v=20261130-1"></script>'), relative)
+            self.assertLess(source.index(CONSENT_SCRIPT), source.index('<script src="/assets/js/main.js?v=20261221-1"></script>'), relative)
 
     def test_no_html_contains_an_unconditional_ga_loader(self):
         for page in ROOT.rglob("*.html"):
@@ -80,8 +80,8 @@ class ConsentStaticTests(unittest.TestCase):
             "رد سنجش",
             "تنظیمات کوکی",
             "Gizlilik tercihleriniz",
-            "Ölçümü kabul et",
-            "Ölçümü reddet",
+            "Ölçümü kabul edin",
+            "Ölçümü reddedin",
             "Çerez ayarları",
         ):
             self.assertIn(copy, source)

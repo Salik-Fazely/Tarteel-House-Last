@@ -40,6 +40,9 @@ function bookingFixture({
       ...listenerTarget(),
       value: 'mon',
       checked: true,
+      attrs: new Map(),
+      setAttribute(name, value) { this.attrs.set(name, String(value)); },
+      removeAttribute(name) { this.attrs.delete(name); },
       setCustomValidity(message) { this.validationMessage = message; },
     },
     {
@@ -52,13 +55,24 @@ function bookingFixture({
   const submitButton = { disabled: false, textContent: 'Request my free trial' };
   const fieldGroups = [{ inert: false }, { inert: false }];
   let whatsappFocused = false;
-  const whatsapp = {
-    ...listenerTarget(),
-    value: whatsappValue,
-    placeholder: '+34 600 000 000',
-    validationMessage: '',
-    setCustomValidity(message) { this.validationMessage = message; },
-    focus() { whatsappFocused = true; },
+    const whatsappInput = {
+      ...listenerTarget(),
+      value: whatsappValue,
+      placeholder: '+34 600 000 000',
+      validationMessage: '',
+      attrs: new Map([['aria-describedby', 'whatsapp-help']]),
+      setAttribute(name, value) { this.attrs.set(name, String(value)); },
+      getAttribute(name) { return this.attrs.get(name) ?? null; },
+      removeAttribute(name) { this.attrs.delete(name); },
+      setCustomValidity(message) { this.validationMessage = message; },
+      focus() { whatsappFocused = true; },
+    };
+  const whatsapp = whatsappInput;
+  const preferredDaysFieldset = {
+    attrs: new Map([['aria-describedby', 'preferred-days-requirement']]),
+    setAttribute(name, value) { this.attrs.set(name, String(value)); },
+    getAttribute(name) { return this.attrs.get(name) ?? null; },
+    removeAttribute(name) { this.attrs.delete(name); },
   };
   const whatsappCodeHelperDataset = {};
   const whatsappCodeHelper = {
@@ -68,7 +82,11 @@ function bookingFixture({
     get dataset() { return whatsappCodeHelperDataset; },
   };
   const whatsappError = { hidden: true, textContent: '' };
-  const preferredDaysError = { hidden: true, textContent: '' };
+  const preferredDaysError = {
+    hidden: true,
+    textContent: '',
+    closest(selector) { return selector === 'fieldset' ? preferredDaysFieldset : null; },
+  };
   const country = {
     ...listenerTarget(),
     value: '',
@@ -77,6 +95,8 @@ function bookingFixture({
       { value: 'Germany' },
       { value: 'United States' },
       { value: 'United Kingdom' },
+      { value: 'Canada' },
+      { value: 'Australia' },
       { value: 'Ireland' },
       { value: 'Italy' },
       { value: 'Spain' },
@@ -219,6 +239,7 @@ function bookingFixture({
     whatsappCodeHelper,
     whatsappError,
     preferredDaysError,
+    preferredDaysFieldset,
   };
 }
 
@@ -570,11 +591,11 @@ test('WhatsApp country-code helper appears for selected countries, strips trunk 
   assert.equal(view.whatsappCodeHelper.hidden, true);
   assert.equal(view.whatsappFocused, true);
 
-  // Localized helper labels in Persian and Turkish.
+  // Localized helper labels in Persian (with LTR BiDi isolation) and formal Turkish.
   const faView = bookingFixture({ lang: 'fa', pagePath: '/fa/book-trial/', search: '?country=Germany', whatsappValue: '' });
-  assert.equal(faView.whatsappCodeHelper.textContent, 'افزودن کد +49');
+  assert.equal(faView.whatsappCodeHelper.textContent, 'افزودن کد \u2066+49\u2069');
   const trView = bookingFixture({ lang: 'tr', pagePath: '/tr/book-trial/', search: '?country=Germany', whatsappValue: '' });
-  assert.equal(trView.whatsappCodeHelper.textContent, '+49 ülke kodunu ekle');
+  assert.equal(trView.whatsappCodeHelper.textContent, '+49 ülke kodunu ekleyin');
 });
 
 test('inline preferred-days error displays on invalid submit and clears once a day is selected', () => {
@@ -611,4 +632,45 @@ test('same-origin Persian and Turkish language overview and subpage referrers pr
     referrer: 'https://www.tarteelhouse.com/tr/ramazan/',
   });
   assert.equal(fromTrRamazan.languageRadios['session-language-turkish'].checked, true);
+
+  for (const faPath of ['/fa/tajweed-koodakan/', '/fa/hifz-quran-koodakan/', '/fa/alman-va-oroupa/']) {
+    const view = bookingFixture({ referrer: `https://www.tarteelhouse.com${faPath}` });
+    assert.equal(view.languageRadios['session-language-persian'].checked, true, faPath);
+  }
+  for (const trPath of ['/tr/cocuklar-icin-tecvid-ve-kuran-okuma/', '/tr/cocuklar-icin-kisa-sure-ezberi/', '/tr/almanya-online-kuran-dersi/']) {
+    const view = bookingFixture({ referrer: `https://www.tarteelhouse.com${trPath}` });
+    assert.equal(view.languageRadios['session-language-turkish'].checked, true, trPath);
+  }
+});
+
+test('extended regional referrers preselect UK, Canada, Australia, and Germany and sync inline aria-invalid/describedby', () => {
+  for (const [refPath, expectedCountry] of [
+    ['/online-quran-classes-for-kids-in-the-uk/', 'United Kingdom'],
+    ['/online-quran-classes-for-kids-in-canada/', 'Canada'],
+    ['/online-quran-classes-for-kids-in-australia/', 'Australia'],
+    ['/tr/almanya-online-kuran-dersi/', 'Germany'],
+    ['/fa/alman-va-oroupa/', 'Germany'],
+  ]) {
+    const view = bookingFixture({ referrer: `https://www.tarteelhouse.com${refPath}` });
+    assert.equal(view.country.value, expectedCountry, refPath);
+  }
+
+  const invalidView = bookingFixture({ valid: true, whatsappValue: '12345' });
+  invalidView.selectedDays.forEach(day => { day.checked = false; });
+  invalidView.dispatchSubmit();
+
+  assert.equal(invalidView.whatsapp.getAttribute('aria-invalid'), 'true');
+  assert.equal(invalidView.whatsapp.getAttribute('aria-describedby'), 'whatsapp-help whatsapp-error');
+  assert.equal(invalidView.selectedDays[0].attrs.get('aria-invalid'), 'true');
+  assert.equal(invalidView.preferredDaysFieldset.getAttribute('aria-describedby'), 'preferred-days-requirement preferred-days-error');
+
+  invalidView.whatsapp.value = '+447700900123';
+  invalidView.whatsapp.dispatch('input');
+  invalidView.selectedDays[0].checked = true;
+  invalidView.selectedDays[0].dispatch('change');
+
+  assert.equal(invalidView.whatsapp.getAttribute('aria-invalid'), null);
+  assert.equal(invalidView.whatsapp.getAttribute('aria-describedby'), 'whatsapp-help');
+  assert.equal(invalidView.selectedDays[0].attrs.has('aria-invalid'), false);
+  assert.equal(invalidView.preferredDaysFieldset.getAttribute('aria-describedby'), 'preferred-days-requirement');
 });

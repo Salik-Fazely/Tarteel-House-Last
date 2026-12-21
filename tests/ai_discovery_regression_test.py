@@ -24,8 +24,11 @@ PROTECTED_AI_DISCOVERY_PAGES = {
     "/tr/": "tr/index.html",
     "/quran-classes-in-farsi-and-dari/": "quran-classes-in-farsi-and-dari/index.html",
     "/quran-classes-in-turkish/": "quran-classes-in-turkish/index.html",
+    "/online-quran-classes-for-kids-in-australia/": "online-quran-classes-for-kids-in-australia/index.html",
+    "/online-quran-classes-for-kids-in-canada/": "online-quran-classes-for-kids-in-canada/index.html",
     "/online-quran-classes-for-kids-in-europe/": "online-quran-classes-for-kids-in-europe/index.html",
     "/online-quran-classes-for-kids-in-germany/": "online-quran-classes-for-kids-in-germany/index.html",
+    "/online-quran-classes-for-kids-in-the-uk/": "online-quran-classes-for-kids-in-the-uk/index.html",
     "/online-quran-classes-for-kids-in-the-us/": "online-quran-classes-for-kids-in-the-us/index.html",
     "/female-quran-teacher-for-kids/": "female-quran-teacher-for-kids/index.html",
 }
@@ -50,6 +53,35 @@ REGIONAL_EXPANSION_PAGES = {
             "pacific",
             "barcelona, spain",
             "with no us walk-in center",
+        ),
+    },
+    "/online-quran-classes-for-kids-in-the-uk/": {
+        "file": "online-quran-classes-for-kids-in-the-uk/index.html",
+        "prefill_href": 'href="/book-trial/?country=United%20Kingdom"',
+        "required_phrases": (
+            "united kingdom",
+            "gmt/bst",
+            "barcelona, spain",
+        ),
+    },
+    "/online-quran-classes-for-kids-in-canada/": {
+        "file": "online-quran-classes-for-kids-in-canada/index.html",
+        "prefill_href": 'href="/book-trial/?country=Canada"',
+        "required_phrases": (
+            "canada",
+            "eastern",
+            "pacific",
+            "barcelona, spain",
+        ),
+    },
+    "/online-quran-classes-for-kids-in-australia/": {
+        "file": "online-quran-classes-for-kids-in-australia/index.html",
+        "prefill_href": 'href="/book-trial/?country=Australia"',
+        "required_phrases": (
+            "australia",
+            "aedt",
+            "awst",
+            "barcelona, spain",
         ),
     },
 }
@@ -177,6 +209,92 @@ class AiDiscoveryRegressionTests(unittest.TestCase):
                 r"wa\.me/34614494311\?text=[^\"']*from%20the%20",
                 f"Robotic page-suffix tag found in {path.relative_to(ROOT)}",
             )
+
+    def test_07_localized_persian_and_turkish_course_and_diaspora_pages(self):
+        sitemap = read("sitemap.xml")
+        llms = read("llms.txt")
+        specs = (
+            {
+                "path": "/fa/alman-va-oroupa/",
+                "file": "fa/alman-va-oroupa/index.html",
+                "lang": "fa",
+                "booking": "/fa/book-trial/?country=Germany",
+                "required": ("۴۰ دقیقه", "یک سال", "دو روز", "دو ماه", "۱۲۰", "۲۲۰", "۴۰۰"),
+                "forbidden": ("tarteel ai", "guarantee", "تخفیف", "تضمین", "stripe", "paypal", "iban"),
+            },
+            {
+                "path": "/fa/hifz-quran-koodakan/",
+                "file": "fa/hifz-quran-koodakan/index.html",
+                "lang": "fa",
+                "booking": "/fa/book-trial/",
+                "required": ("۴۰ دقیقه", "یک سال", "دو روز", "دو ماه", "۱۲۰", "۲۲۰", "۴۰۰"),
+                "forbidden": ("tarteel ai", "guarantee", "تخفیف", "تضمین", "stripe", "paypal", "iban"),
+            },
+            {
+                "path": "/fa/tajweed-koodakan/",
+                "file": "fa/tajweed-koodakan/index.html",
+                "lang": "fa",
+                "booking": "/fa/book-trial/",
+                "required": ("۴۰ دقیقه", "یک سال", "دو روز", "دو ماه", "۱۲۰", "۲۲۰", "۴۰۰"),
+                "forbidden": ("tarteel ai", "guarantee", "تخفیف", "تضمین", "stripe", "paypal", "iban"),
+            },
+            {
+                "path": "/tr/almanya-online-kuran-dersi/",
+                "file": "tr/almanya-online-kuran-dersi/index.html",
+                "lang": "tr",
+                "booking": "/tr/book-trial/?country=Germany",
+                "required": ("40", "bir yıl", "iki gün", "ayda bir", "120", "220", "400"),
+                "forbidden": ("tarteel ai", "guarantee", "indirim", "kampanya", "garanti", "stripe", "paypal", "iban"),
+            },
+            {
+                "path": "/tr/cocuklar-icin-kisa-sure-ezberi/",
+                "file": "tr/cocuklar-icin-kisa-sure-ezberi/index.html",
+                "lang": "tr",
+                "booking": "/tr/book-trial/",
+                "required": ("40", "bir yıl", "iki gün", "ayda bir", "120", "220", "400"),
+                "forbidden": ("tarteel ai", "guarantee", "indirim", "kampanya", "garanti", "stripe", "paypal", "iban"),
+            },
+            {
+                "path": "/tr/cocuklar-icin-tecvid-ve-kuran-okuma/",
+                "file": "tr/cocuklar-icin-tecvid-ve-kuran-okuma/index.html",
+                "lang": "tr",
+                "booking": "/tr/book-trial/",
+                "required": ("40", "bir yıl", "iki gün", "ayda bir", "120", "220", "400"),
+                "forbidden": ("tarteel ai", "guarantee", "indirim", "kampanya", "garanti", "stripe", "paypal", "iban"),
+            },
+        )
+        for spec in specs:
+            html = read(spec["file"])
+            lower = html.lower()
+            canonical = f"{BASE_URL}{spec['path']}"
+            with self.subTest(page=spec["path"]):
+                self.assertIn(f"<loc>{canonical}</loc>", sitemap)
+                self.assertIn(canonical, llms)
+                self.assertIn(f'<link rel="canonical" href="{canonical}" />', html)
+                self.assertIn(f'href="{spec["booking"]}"', html)
+                if spec["lang"] == "fa":
+                    self.assertIn('<html lang="fa" dir="rtl">', html)
+                else:
+                    self.assertIn('<html lang="tr">', html)
+                for required in spec["required"]:
+                    self.assertIn(required, lower, required)
+                for forbidden in spec["forbidden"]:
+                    self.assertNotIn(forbidden, lower, forbidden)
+                blocks = re.findall(
+                    r'<script type="application/ld\+json">(.*?)</script>', html, re.S
+                )
+                self.assertEqual(1, len(blocks))
+                graph = json.loads(blocks[0]).get("@graph", [])
+                types = {item.get("@type") for item in graph}
+                self.assertTrue({"Course", "FAQPage", "BreadcrumbList"}.issubset(types))
+                alts = dict(
+                    re.findall(
+                        r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"',
+                        html,
+                    )
+                )
+                self.assertEqual({"en", "fa", "tr", "x-default"}, set(alts))
+                self.assertEqual(canonical, alts[spec["lang"]])
 
 
 if __name__ == "__main__":
