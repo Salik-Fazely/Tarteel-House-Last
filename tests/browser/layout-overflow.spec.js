@@ -21,6 +21,8 @@ const PAGES = [
   '/online-quran-classes-for-kids-in-canada/',
   '/online-quran-classes-for-kids-in-europe/',
   '/online-quran-classes-for-kids-in-germany/',
+  '/online-quran-classes-for-kids-in-sweden/',
+  '/online-quran-classes-for-kids-in-the-netherlands/',
   '/online-quran-classes-for-kids-in-the-uk/',
   '/online-quran-classes-for-kids-in-the-us/',
   '/online-quran-classes-vs-apps/',

@@ -43,6 +43,8 @@ PAGES = {
     "/online-quran-classes-for-kids-in-canada/": "online-quran-classes-for-kids-in-canada/index.html",
     "/online-quran-classes-for-kids-in-europe/": "online-quran-classes-for-kids-in-europe/index.html",
     "/online-quran-classes-for-kids-in-germany/": "online-quran-classes-for-kids-in-germany/index.html",
+    "/online-quran-classes-for-kids-in-sweden/": "online-quran-classes-for-kids-in-sweden/index.html",
+    "/online-quran-classes-for-kids-in-the-netherlands/": "online-quran-classes-for-kids-in-the-netherlands/index.html",
     "/online-quran-classes-for-kids-in-the-uk/": "online-quran-classes-for-kids-in-the-uk/index.html",
     "/online-quran-classes-for-kids-in-the-us/": "online-quran-classes-for-kids-in-the-us/index.html",
     "/online-quran-classes-vs-apps/": "online-quran-classes-vs-apps/index.html",
@@ -225,6 +227,11 @@ class TechnicalSeoTests(unittest.TestCase):
             else:
                 self.assertNotIn("noindex", " ".join(page.meta["robots"]).lower(), path)
                 self.assertIn(canonical, sitemap)
+                self.assertLessEqual(
+                    len(page.meta["description"][0]),
+                    160,
+                    f"{path} meta description exceeds 160 chars ({len(page.meta['description'][0])})",
+                )
                 titles.extend(page.titles)
                 descriptions.extend(page.meta["description"])
         self.assertEqual(len(titles), len(set(titles)))
@@ -266,6 +273,8 @@ class TechnicalSeoTests(unittest.TestCase):
             "/online-quran-classes-for-kids-in-canada/": default_image,
             "/online-quran-classes-for-kids-in-europe/": default_image,
             "/online-quran-classes-for-kids-in-germany/": default_image,
+            "/online-quran-classes-for-kids-in-sweden/": default_image,
+            "/online-quran-classes-for-kids-in-the-netherlands/": default_image,
             "/online-quran-classes-for-kids-in-the-uk/": default_image,
             "/online-quran-classes-for-kids-in-the-us/": default_image,
             "/online-quran-classes-vs-apps/": default_image,

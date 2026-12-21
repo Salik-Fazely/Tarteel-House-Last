@@ -93,6 +93,8 @@ function bookingFixture({
     options: [
       { value: '' },
       { value: 'Germany' },
+      { value: 'Netherlands' },
+      { value: 'Sweden' },
       { value: 'United States' },
       { value: 'United Kingdom' },
       { value: 'Canada' },
@@ -646,6 +648,8 @@ test('same-origin Persian and Turkish language overview and subpage referrers pr
 test('extended regional referrers preselect UK, Canada, Australia, and Germany and sync inline aria-invalid/describedby', () => {
   for (const [refPath, expectedCountry] of [
     ['/online-quran-classes-for-kids-in-the-uk/', 'United Kingdom'],
+    ['/online-quran-classes-for-kids-in-the-netherlands/', 'Netherlands'],
+    ['/online-quran-classes-for-kids-in-sweden/', 'Sweden'],
     ['/online-quran-classes-for-kids-in-canada/', 'Canada'],
     ['/online-quran-classes-for-kids-in-australia/', 'Australia'],
     ['/tr/almanya-online-kuran-dersi/', 'Germany'],

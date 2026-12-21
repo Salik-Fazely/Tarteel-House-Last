@@ -262,6 +262,16 @@ PAGE_CONFIGS = (
         whatsapp_message="Hello, I have a question about online Quran classes for my child in Germany.",
     ),
     PageConfig(
+        "online-quran-classes-for-kids-in-sweden/index.html",
+        None,
+        whatsapp_message="Hello, I have a question about online Quran classes for my child in Sweden.",
+    ),
+    PageConfig(
+        "online-quran-classes-for-kids-in-the-netherlands/index.html",
+        None,
+        whatsapp_message="Hello, I have a question about online Quran classes for my child in the Netherlands.",
+    ),
+    PageConfig(
         "online-quran-classes-for-kids-in-the-uk/index.html",
         None,
         whatsapp_message="Hello, I have a question about online Quran classes for my child in the UK.",
