@@ -61,7 +61,8 @@
         "areaServed": [
           "Europe",
           "United States",
-          "Canada"
+          "Canada",
+          "Australia"
         ],
         "audience": {
           "@type": "PeopleAudience",
@@ -120,7 +121,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=Vazirmatn:wght@400;500;600;700&display=swap" />
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="/assets/css/styles.css?v=20261201-2" />
+  <link rel="stylesheet" href="/assets/css/styles.css?v=20261221-1" />
 
   <!-- Right-to-left adjustments for the Persian page only -->
   <style>
@@ -143,6 +144,22 @@
     .lang-page__faq { display: grid; gap: var(--space-6); margin-top: var(--space-8); }
     .lang-page__faq h3 { font-size: var(--text-md); margin-bottom: var(--space-2); }
     .lang-page__ramadan { text-align: right; margin-top: var(--space-6); display: grid; gap: var(--space-4); }
+    .lang-page .price-card__item--note { color: var(--subtle); }
+    .lang-page__dash {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 17px;
+      height: 17px;
+      margin-top: 1px;
+      border-radius: 50%;
+      background-color: var(--ivory-2);
+      color: var(--subtle);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .lang-page__dash::before { content: '\2013'; }
     .final-cta__btn { max-width: 100%; white-space: normal; text-align: center; }
   </style>
 </head>
@@ -216,14 +233,14 @@
 
         <h1 class="hero__headline" id="hero-headline">کلاس‌های آنلاین و خصوصی قرآن برای کودکان، به زبان فارسی</h1>
 
-        <p class="hero__sub">Tarteel House برنامه‌ای آنلاین برای آموزش قرآن به دختران و پسران ۵ تا ۱۶ ساله در اروپا و آمریکاست. هر کودک یک معلم مخصوص به خود دارد، مسیر یادگیری روشن است و شروع کار با یک جلسه آزمایشی رایگان است. کلاس‌ها برای خانواده‌های فارسی‌زبان و دری‌زبان به زبان فارسی برگزار می‌شود.</p>
+        <p class="hero__sub">Tarteel House برنامه‌ای آنلاین برای آموزش قرآن به دختران و پسران ۵ تا ۱۶ ساله در اروپا، کانادا، آمریکا و استرالیاست. هر کودک یک معلم مخصوص به خود دارد، مسیر یادگیری روشن است و شروع کار با یک جلسه آزمایشی رایگان است. کلاس‌ها برای خانواده‌های فارسی‌زبان و دری‌زبان به زبان فارسی برگزار می‌شود.</p>
 
         <div class="hero__actions">
           <a href="/fa/book-trial/" class="btn btn--primary">رزرو جلسه آزمایشی رایگان</a>
           <a href="https://wa.me/34614494311?text=%D8%B3%D9%84%D8%A7%D9%85%D8%8C%20%D8%AF%D8%B1%D8%A8%D8%A7%D8%B1%D9%87%20%D8%AC%D9%84%D8%B3%D9%87%20%D8%A2%D8%B2%D9%85%D8%A7%DB%8C%D8%B4%DB%8C%20%D8%B1%D8%A7%DB%8C%DA%AF%D8%A7%D9%86%20%D9%82%D8%B1%D8%A2%D9%86%20%D8%A8%D8%B1%D8%A7%DB%8C%20%D9%81%D8%B1%D8%B2%D9%86%D8%AF%D9%85%20%D8%B3%D8%A4%D8%A7%D9%84%20%D8%AF%D8%A7%D8%B1%D9%85." class="btn btn--ghost" target="_blank" rel="noopener noreferrer">در واتس‌اپ به فارسی بپرسید</a>
         </div>
 
-        <p class="lang-page__note">فرم رزرو به زبان فارسی است و حدود دو دقیقه طول می‌کشد. اگر فرزندتان تازه شروع می‌کند، <a href="/fa/amoozesh-rokhani-quran-koodakan/" class="text-link">دوره آموزش روخوانی و حروف</a> را هم ببینید.</p>
+        <p class="lang-page__note">فرم رزرو به زبان فارسی است و حدود دو دقیقه طول می‌کشد. مسیرهای ویژه فارسی: <a href="/fa/amoozesh-rokhani-quran-koodakan/" class="text-link">روخوانی و حروف</a> &middot; <a href="/fa/tajweed-koodakan/" class="text-link">تجوید و تلاوت</a> &middot; <a href="/fa/hifz-quran-koodakan/" class="text-link">حفظ قرآن و جزء عمّ</a> &middot; <a href="/fa/alman-va-oroupa/" class="text-link">خانواده‌ها در آلمان و اروپا</a> &middot; <a href="/fa/ramadan/" class="text-link">رمضان ۲۰۲۷</a>.</p>
 
         <ul class="hero__trust" role="list">
           <li class="hero__trust-item">
@@ -236,7 +253,7 @@
           </li>
           <li class="hero__trust-item">
             <span class="hero__trust-icon" aria-hidden="true"></span>
-            امکان درخواست معلم خانم
+            ۴ معلم خانم فارسی‌زبان
           </li>
         </ul>
 
@@ -257,7 +274,7 @@
 
           <article class="value-card">
             <h3 class="value-card__title">معلمان خانم</h3>
-            <p class="value-card__desc">بیشتر معلمان ما خانم هستند. اگر ترجیح می‌دهید فرزندتان با معلم خانم درس بخواند، آن را در فرم رزرو بنویسید؛ این ترجیح را در انتخاب معلم، بسته به زمان‌های آزاد، در نظر می‌گیریم.</p>
+            <p class="value-card__desc">تیم فعلی ما متشکل از چهار معلم خانم است که هر چهار نفر به زبان فارسی (فارسی و دری) تدریس می‌کنند. اگر ترجیح خاصی درباره معلم دارید، می‌توانید در فرم رزرو بنویسید تا در انتخاب معلم، بسته به زمان‌های آزاد، در نظر بگیریم.</p>
           </article>
 
           <article class="value-card">
@@ -394,7 +411,7 @@
               <li class="price-card__item"><span class="check-icon" aria-hidden="true"></span>۶ جلسه یک‌به‌یک ۴۰ دقیقه‌ای</li>
               <li class="price-card__item"><span class="check-icon" aria-hidden="true"></span>معمولاً با همان معلم در طول بسته</li>
               <li class="price-card__item"><span class="check-icon" aria-hidden="true"></span>بررسی پیشرفت هر دو ماه</li>
-              <li class="price-card__item"><span class="check-icon" aria-hidden="true"></span>بدون سهمیه جلسه جبرانی برای غیبت بدون اطلاع کافی</li>
+              <li class="price-card__item price-card__item--note"><span class="lang-page__dash" aria-hidden="true"></span>بدون سهمیه جلسه جبرانی برای غیبت بدون اطلاع کافی</li>
             </ul>
             <a href="/fa/book-trial/" class="btn btn--ghost price-card__btn">شروع با جلسه رایگان</a>
           </article>
@@ -522,6 +539,9 @@
             <li><a href="/fa/ramadan/" class="footer__link">رمضان ۲۰۲۷ و جدول چاپی</a></li>
             <li><a href="#porseshha" class="footer__link">پرسش‌های رایج</a></li>
             <li><a href="/fa/amoozesh-rokhani-quran-koodakan/" class="footer__link">آموزش روخوانی و حروف</a></li>
+            <li><a href="/fa/tajweed-koodakan/" class="footer__link">آموزش تجوید کودکان</a></li>
+            <li><a href="/fa/hifz-quran-koodakan/" class="footer__link">حفظ قرآن و جزء عم</a></li>
+            <li><a href="/fa/alman-va-oroupa/" class="footer__link">آلمان و اروپا</a></li>
             <li><a href="/fa/book-trial/" class="footer__link">جلسه آزمایشی رایگان</a></li>
           </ul>
         </nav>
@@ -558,9 +578,9 @@
   <!-- SHARED FOOTER:END -->
 
   <!-- Scripts -->
-  <script src="/assets/js/consent.js?v=20261130-1"></script>
+  <script src="/assets/js/consent.js?v=20261221-1"></script>
   <script src="/assets/js/analytics-events.js?v=20261130-1"></script>
-  <script src="/assets/js/main.js?v=20261130-1"></script>
+  <script src="/assets/js/main.js?v=20261221-1"></script>
 
 </body>
 </html>

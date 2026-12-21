@@ -6,15 +6,16 @@ from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_VERSION = "20261130-1"
-STYLES_VERSION = "20261201-2"
+STYLES_VERSION = "20261221-1"
+CONSENT_VERSION = "20261221-1"
 VERSIONED_ASSETS = {
     "/assets/css/styles.css",
     "/assets/js/consent.js",
     "/assets/js/analytics-events.js",
     "/assets/js/main.js",
 }
-MAIN_VERSION = "20261130-1"
-BOOKING_FORM_VERSION = "20261201-2"
+MAIN_VERSION = "20261221-1"
+BOOKING_FORM_VERSION = "20261221-1"
 BOOKING_PAGES = (
     "book-trial/index.html",
     "fa/book-trial/index.html",
@@ -39,7 +40,7 @@ class AssetVersioningTests(unittest.TestCase):
     def test_every_public_page_uses_the_current_version_for_each_shared_asset(self):
         pages = [path for path in ROOT.rglob("*.html")
                  if "<!-- SHARED FOOTER:START -->" in path.read_text(encoding="utf-8")]
-        self.assertEqual(43, len(pages))
+        self.assertEqual(52, len(pages))
         for page in pages:
             with self.subTest(page=str(page.relative_to(ROOT))):
                 parser = AssetParser()
@@ -50,6 +51,8 @@ class AssetVersioningTests(unittest.TestCase):
                 for url in references:
                     if url.path == "/assets/css/styles.css":
                         version = STYLES_VERSION
+                    elif url.path == "/assets/js/consent.js":
+                        version = CONSENT_VERSION
                     elif url.path == "/assets/js/main.js":
                         version = MAIN_VERSION
                     else:

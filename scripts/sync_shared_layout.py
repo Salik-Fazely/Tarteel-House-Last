@@ -173,6 +173,13 @@ PAGE_CONFIGS = (
         footer_variant="fa",
     ),
     PageConfig(
+        "fa/alman-va-oroupa/index.html",
+        None,
+        language="fa",
+        header_variant="fa_sub",
+        footer_variant="fa_sub",
+    ),
+    PageConfig(
         "fa/amoozesh-rokhani-quran-koodakan/index.html",
         None,
         language="fa",
@@ -181,6 +188,13 @@ PAGE_CONFIGS = (
     ),
     PageConfig(
         "fa/book-trial/index.html",
+        None,
+        language="fa",
+        header_variant="fa_sub",
+        footer_variant="fa_sub",
+    ),
+    PageConfig(
+        "fa/hifz-quran-koodakan/index.html",
         None,
         language="fa",
         header_variant="fa_sub",
@@ -199,6 +213,13 @@ PAGE_CONFIGS = (
         language="fa",
         header_variant="fa_sub",
         footer_variant="fa_no_prebooking_contact",
+    ),
+    PageConfig(
+        "fa/tajweed-koodakan/index.html",
+        None,
+        language="fa",
+        header_variant="fa_sub",
+        footer_variant="fa_sub",
     ),
     PageConfig(
         "faq/index.html",
@@ -221,6 +242,16 @@ PAGE_CONFIGS = (
         whatsapp_message="Hello, I have a question about Noorani Qaida and beginner Quran classes for my child.",
     ),
     PageConfig(
+        "online-quran-classes-for-kids-in-australia/index.html",
+        None,
+        whatsapp_message="Hello, I have a question about online Quran classes for my child in Australia.",
+    ),
+    PageConfig(
+        "online-quran-classes-for-kids-in-canada/index.html",
+        None,
+        whatsapp_message="Hello, I have a question about online Quran classes for my child in Canada.",
+    ),
+    PageConfig(
         "online-quran-classes-for-kids-in-europe/index.html",
         None,
         whatsapp_message="Hello, I have a question about online Quran classes for my child in Europe.",
@@ -229,6 +260,11 @@ PAGE_CONFIGS = (
         "online-quran-classes-for-kids-in-germany/index.html",
         None,
         whatsapp_message="Hello, I have a question about online Quran classes for my child in Germany.",
+    ),
+    PageConfig(
+        "online-quran-classes-for-kids-in-the-uk/index.html",
+        None,
+        whatsapp_message="Hello, I have a question about online Quran classes for my child in the UK.",
     ),
     PageConfig(
         "online-quran-classes-for-kids-in-the-us/index.html",
@@ -298,6 +334,13 @@ PAGE_CONFIGS = (
         footer_variant="tr",
     ),
     PageConfig(
+        "tr/almanya-online-kuran-dersi/index.html",
+        None,
+        language="tr",
+        header_variant="tr_sub",
+        footer_variant="tr_sub",
+    ),
+    PageConfig(
         "tr/book-trial/index.html",
         None,
         language="tr",
@@ -305,7 +348,21 @@ PAGE_CONFIGS = (
         footer_variant="tr_sub",
     ),
     PageConfig(
+        "tr/cocuklar-icin-kisa-sure-ezberi/index.html",
+        None,
+        language="tr",
+        header_variant="tr_sub",
+        footer_variant="tr_sub",
+    ),
+    PageConfig(
         "tr/cocuklar-icin-online-elifba/index.html",
+        None,
+        language="tr",
+        header_variant="tr_sub",
+        footer_variant="tr_sub",
+    ),
+    PageConfig(
+        "tr/cocuklar-icin-tecvid-ve-kuran-okuma/index.html",
         None,
         language="tr",
         header_variant="tr_sub",

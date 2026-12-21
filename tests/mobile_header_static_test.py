@@ -20,6 +20,12 @@ LOCALIZED_CTA = {
         "full": "جلسه رایگان",
         "short": "آزمایشی",
     },
+    "fa/alman-va-oroupa/index.html": {
+        "href": "/fa/book-trial/",
+        "aria-label": "رزرو جلسه آزمایشی رایگان",
+        "full": "جلسه رایگان",
+        "short": "آزمایشی",
+    },
     "fa/amoozesh-rokhani-quran-koodakan/index.html": {
         "href": "/fa/book-trial/",
         "aria-label": "رزرو جلسه آزمایشی رایگان",
@@ -27,6 +33,12 @@ LOCALIZED_CTA = {
         "short": "آزمایشی",
     },
     "fa/book-trial/index.html": {
+        "href": "/fa/book-trial/",
+        "aria-label": "رزرو جلسه آزمایشی رایگان",
+        "full": "جلسه رایگان",
+        "short": "آزمایشی",
+    },
+    "fa/hifz-quran-koodakan/index.html": {
         "href": "/fa/book-trial/",
         "aria-label": "رزرو جلسه آزمایشی رایگان",
         "full": "جلسه رایگان",
@@ -44,7 +56,19 @@ LOCALIZED_CTA = {
         "full": "جلسه رایگان",
         "short": "آزمایشی",
     },
+    "fa/tajweed-koodakan/index.html": {
+        "href": "/fa/book-trial/",
+        "aria-label": "رزرو جلسه آزمایشی رایگان",
+        "full": "جلسه رایگان",
+        "short": "آزمایشی",
+    },
     "tr/index.html": {
+        "href": "/tr/book-trial/",
+        "aria-label": "Ücretsiz deneme dersi alın",
+        "full": "Ücretsiz Deneme",
+        "short": "Deneme",
+    },
+    "tr/almanya-online-kuran-dersi/index.html": {
         "href": "/tr/book-trial/",
         "aria-label": "Ücretsiz deneme dersi alın",
         "full": "Ücretsiz Deneme",
@@ -56,7 +80,19 @@ LOCALIZED_CTA = {
         "full": "Ücretsiz Deneme",
         "short": "Deneme",
     },
+    "tr/cocuklar-icin-kisa-sure-ezberi/index.html": {
+        "href": "/tr/book-trial/",
+        "aria-label": "Ücretsiz deneme dersi alın",
+        "full": "Ücretsiz Deneme",
+        "short": "Deneme",
+    },
     "tr/cocuklar-icin-online-elifba/index.html": {
+        "href": "/tr/book-trial/",
+        "aria-label": "Ücretsiz deneme dersi alın",
+        "full": "Ücretsiz Deneme",
+        "short": "Deneme",
+    },
+    "tr/cocuklar-icin-tecvid-ve-kuran-okuma/index.html": {
         "href": "/tr/book-trial/",
         "aria-label": "Ücretsiz deneme dersi alın",
         "full": "Ücretsiz Deneme",
@@ -159,7 +195,7 @@ def normalized_text(parts):
 class MobileHeaderStaticTests(unittest.TestCase):
     def test_canonical_headers_reuse_one_booking_cta_contract(self):
         pages = header_pages()
-        self.assertEqual(43, len(pages))
+        self.assertEqual(52, len(pages))
 
         for page in pages:
             relative = page.relative_to(ROOT)

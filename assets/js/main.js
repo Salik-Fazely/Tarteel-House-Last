@@ -4,8 +4,19 @@
 document.addEventListener('DOMContentLoaded', () => {
   const cleanIndexPath = window.location.pathname.replace(/\/index\.html$/i, '/');
   if (cleanIndexPath !== window.location.pathname) {
-    window.location.replace(`${cleanIndexPath}${window.location.search}${window.location.hash}`);
-    return;
+    try {
+      const normalizedPath = cleanIndexPath.replace(/^\/{2,}/, '/');
+      const target = new URL(
+        `${normalizedPath}${window.location.search || ''}${window.location.hash || ''}`,
+        window.location.origin
+      );
+      if (target.origin === window.location.origin && target.pathname !== window.location.pathname) {
+        window.location.replace(target.href);
+        return;
+      }
+    } catch (err) {
+      // Ignore malformed redirect targets.
+    }
   }
 
   /* ----- Mobile nav toggle ----- */
@@ -63,10 +74,23 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       mobileNav.addListener(resetNavState);
     }
-    window.addEventListener('resize', resetNavState);
+    window.addEventListener('resize', () => {
+      if (!mobileNav.matches) resetNavState();
+    });
 
     resetNavState();
   }
+
+  /* ----- Language switch Escape handling ----- */
+  document.querySelectorAll('.lang-switch').forEach(langSwitch => {
+    const summary = langSwitch.querySelector('.lang-switch__button');
+    langSwitch.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !langSwitch.open) return;
+      event.stopPropagation();
+      langSwitch.open = false;
+      summary?.focus();
+    });
+  });
 
   /* ----- Teacher language filter (/teachers/) ----- */
   const filterChips = Array.from(document.querySelectorAll('.filter-chip'));
@@ -147,7 +171,6 @@ document.addEventListener('DOMContentLoaded', () => {
       iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0&playsinline=1${origin}`;
       iframe.title = title;
       iframe.tabIndex = 0;
-      iframe.loading = 'lazy';
       iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
       iframe.referrerPolicy = 'strict-origin-when-cross-origin';
       iframe.allowFullscreen = true;
@@ -195,6 +218,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ----- Video message carousel ----- */
+  const carouselDotLabelByLang = {
+    en: index => `Show video message ${index + 1}`,
+    fa: index => `نمایش پیام ویدیویی ${index + 1}`,
+    tr: index => `${index + 1}. video mesajını göster`,
+  };
+  const formatCarouselDotLabel = carouselDotLabelByLang[pageLang] || carouselDotLabelByLang.en;
+
   document.querySelectorAll('[data-feedback-carousel]').forEach(carousel => {
     const track = carousel.querySelector('[data-carousel-track]');
     if (!track) return;
@@ -207,11 +237,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeIndex = 0;
     let scrollTicking = false;
 
+    const isRtlTrack = () => window.getComputedStyle(track).direction === 'rtl';
+
     const getMaxScroll = () => Math.max(0, track.scrollWidth - track.clientWidth);
+
+    const getScrollPosition = () => (isRtlTrack() ? Math.abs(track.scrollLeft) : track.scrollLeft);
 
     const getScrollPaddingStart = () => {
       const style = window.getComputedStyle(track);
-      const padding = style.scrollPaddingInlineStart || style.scrollPaddingLeft || '0';
+      const padding = style.scrollPaddingInlineStart || (isRtlTrack() ? style.scrollPaddingRight : style.scrollPaddingLeft) || '0';
       return Number.parseFloat(padding) || 0;
     };
 
@@ -219,11 +253,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const maxScroll = getMaxScroll();
       const trackRect = track.getBoundingClientRect();
       const scrollPaddingStart = getScrollPaddingStart();
+      const rtl = isRtlTrack();
 
       return items
         .map(item => {
           const itemRect = item.getBoundingClientRect();
-          const rawPoint = itemRect.left - trackRect.left + track.scrollLeft - scrollPaddingStart;
+          const rawPoint = rtl
+            ? trackRect.right - itemRect.right - track.scrollLeft - scrollPaddingStart
+            : itemRect.left - trackRect.left + track.scrollLeft - scrollPaddingStart;
           return Math.min(Math.max(0, Math.round(rawPoint)), maxScroll);
         })
         .filter((point, index, points) => index === 0 || Math.abs(point - points[index - 1]) > 4);
@@ -231,22 +268,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const closestSnapIndex = () => {
       if (!snapPoints.length) return 0;
+      const currentScroll = getScrollPosition();
 
       return snapPoints.reduce((closest, point, index) => {
-        const currentDistance = Math.abs(track.scrollLeft - point);
-        const closestDistance = Math.abs(track.scrollLeft - snapPoints[closest]);
+        const currentDistance = Math.abs(currentScroll - point);
+        const closestDistance = Math.abs(currentScroll - snapPoints[closest]);
         return currentDistance < closestDistance ? index : closest;
       }, 0);
     };
 
     const updateCarousel = () => {
       const maxScroll = getMaxScroll();
+      const currentScroll = getScrollPosition();
       activeIndex = closestSnapIndex();
 
       carousel.classList.toggle('is-static', maxScroll <= 1 || snapPoints.length <= 1);
 
-      if (prevButton) prevButton.disabled = track.scrollLeft <= 1;
-      if (nextButton) nextButton.disabled = maxScroll - track.scrollLeft <= 1;
+      if (prevButton) prevButton.disabled = currentScroll <= 1;
+      if (nextButton) nextButton.disabled = maxScroll - currentScroll <= 1;
 
       if (dots) {
         dots.querySelectorAll('.feedback-videos__dot').forEach((dot, index) => {
@@ -260,8 +299,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const scrollToSnap = (index) => {
       snapPoints = getSnapPoints();
       const nextIndex = Math.min(Math.max(index, 0), snapPoints.length - 1);
+      const targetOffset = snapPoints[nextIndex] || 0;
       track.scrollTo({
-        left: snapPoints[nextIndex] || 0,
+        left: isRtlTrack() ? -targetOffset : targetOffset,
         behavior: prefersReduced ? 'auto' : 'smooth',
       });
     };
@@ -275,7 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dot.type = 'button';
         dot.className = 'feedback-videos__dot';
         dot.dataset.carouselIndex = String(index);
-        dot.setAttribute('aria-label', `Show video message ${index + 1}`);
+        dot.setAttribute('aria-label', formatCarouselDotLabel(index));
         dots.append(dot);
       });
     };

@@ -300,3 +300,36 @@ test('invalid video data leaves the preview reusable and does not create an ifra
   assert.ok(missingTitleTrigger.replacement);
   assert.equal(view.createdElements.filter(node => node.tagName === 'IFRAME').length, 2);
 });
+
+test('canonical index.html redirect stays strictly same-origin and normalizes multiple leading slashes', () => {
+  for (const [pathname, expectedHref] of [
+    ['/pricing/index.html', 'https://www.tarteelhouse.com/pricing/?utm_source=test#top'],
+    ['//evil.com/index.html', 'https://www.tarteelhouse.com/evil.com/?utm_source=test#top'],
+    ['///evil.com/index.html', 'https://www.tarteelhouse.com/evil.com/?utm_source=test#top'],
+  ]) {
+    const replaced = [];
+    const docTarget = eventTarget();
+    const winTarget = eventTarget();
+    const doc = {
+      ...docTarget,
+      documentElement: { lang: 'en' },
+      querySelectorAll() { return []; },
+      getElementById() { return null; },
+    };
+    const win = {
+      ...winTarget,
+      location: {
+        pathname,
+        origin: 'https://www.tarteelhouse.com',
+        href: `https://www.tarteelhouse.com${pathname}?utm_source=test#top`,
+        search: '?utm_source=test',
+        hash: '#top',
+        replace(url) { replaced.push(url); },
+      },
+      matchMedia() { return { matches: true, addEventListener() {} }; },
+    };
+    vm.runInNewContext(source, { document: doc, window: win, URL });
+    doc.dispatch('DOMContentLoaded');
+    assert.deepEqual(replaced, [expectedHref], pathname);
+  }
+});

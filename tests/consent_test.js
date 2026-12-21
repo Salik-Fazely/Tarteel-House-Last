@@ -381,8 +381,8 @@ test('renders localized RTL Persian and formal Turkish consent interfaces', () =
   consent.init({ localStorage: createStorage(), location: { hostname: 'tarteelhouse.com' } }, trDoc);
   const trBanner = trDoc.elements.find(el => el.id === 'analytics-consent');
   assert.equal(trBanner.getAttribute('dir'), undefined);
-  assert.equal(trDoc.elements.find(el => el.dataset.consentChoice === 'granted').textContent, 'Ölçümü kabul et');
-  assert.equal(trDoc.elements.find(el => el.dataset.consentChoice === 'denied').textContent, 'Ölçümü reddet');
+  assert.equal(trDoc.elements.find(el => el.dataset.consentChoice === 'granted').textContent, 'Ölçümü kabul edin');
+  assert.equal(trDoc.elements.find(el => el.dataset.consentChoice === 'denied').textContent, 'Ölçümü reddedin');
   assert.equal(trDoc.elements.find(el => el.className === 'footer__cookie-settings').textContent, 'Çerez ayarları');
 });
 

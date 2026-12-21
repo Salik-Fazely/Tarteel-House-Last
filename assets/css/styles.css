@@ -32,8 +32,8 @@
 
   /* Semantic alphas */
   --rule:         rgba(26, 24, 20, 0.12);
-  --muted:        rgba(40, 30, 20, 0.63);
-  --subtle:       rgba(60, 50, 40, 0.70);
+  --muted:        rgba(40, 30, 20, 0.69);
+  --subtle:       rgba(50, 40, 30, 0.75);
   --on-dark-muted: rgba(245, 241, 232, 0.55);
   --control-border: rgba(26, 24, 20, 0.50);
 }
@@ -309,7 +309,7 @@ em, i {
 }
 
 .btn--secondary:hover {
-  background-color: var(--bronze-2);
+  background-color: #654924;
   box-shadow: var(--shadow-md);
 }
 
@@ -1289,7 +1289,7 @@ a.lang-switch__option:focus-visible {
 }
 
 .trust-stats__item + .trust-stats__item {
-  border-left: 1px solid var(--rule);
+  border-inline-start: 1px solid var(--rule);
 }
 
 .trust-stats__value,
@@ -1329,7 +1329,7 @@ a.lang-switch__option:focus-visible {
   }
 
   .trust-stats__item + .trust-stats__item {
-    border-left: 0;
+    border-inline-start: 0;
     border-top: 1px solid var(--rule);
   }
 }
@@ -1416,8 +1416,8 @@ a.lang-switch__option:focus-visible {
 
 .feedback-videos__arrow {
   display: flex;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   align-items: center;
   justify-content: center;
   border: 1px solid rgba(31, 58, 46, 0.22);
@@ -1446,6 +1446,14 @@ a.lang-switch__option:focus-visible {
   transform: rotate(-45deg) translate(-1px, -1px);
 }
 
+[dir="rtl"] .feedback-videos__arrow--prev::before {
+  transform: rotate(-45deg) translate(-1px, -1px);
+}
+
+[dir="rtl"] .feedback-videos__arrow--next::before {
+  transform: rotate(135deg) translate(-1px, -1px);
+}
+
 .feedback-videos__arrow:hover:not(:disabled) {
   border-color: rgba(31, 58, 46, 0.42);
   background-color: var(--forest-soft);
@@ -1467,13 +1475,13 @@ a.lang-switch__option:focus-visible {
   min-height: 12px;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  gap: 0;
 }
 
 .feedback-videos__dot {
   position: relative;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-full);
 }
 
@@ -1507,7 +1515,7 @@ a.lang-switch__option:focus-visible {
   border: 0.5px solid var(--rule);
   border-radius: 14px;
   box-shadow: 0 14px 36px rgba(26, 24, 20, 0.06);
-  text-align: left;
+  text-align: start;
 }
 
 .feedback-video-card__media {
@@ -2274,6 +2282,17 @@ a.lang-switch__option:focus-visible {
   color: rgba(245, 241, 232, 0.78);
 }
 
+.final-cta .text-link {
+  color: var(--ivory);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.final-cta .text-link:hover {
+  color: rgba(245, 241, 232, 0.85);
+}
+
 .final-cta__btn {
   margin-top: var(--space-10);
   padding: 1em 2.5em;
@@ -2533,7 +2552,7 @@ a.lang-switch__option:focus-visible {
   align-items: center;
   margin-top: 0.5rem;
   padding: 0.4rem 0.85rem;
-  min-height: 36px;
+  min-height: 44px;
   font-family: var(--font-sans);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -2569,13 +2588,13 @@ a.lang-switch__option:focus-visible {
   display: none;
 }
 
-/* All text inputs, selects, textareas */
+/* All text inputs, selects, textareas — 16px prevents iOS Safari auto-zoom */
 .form-input {
   display: block;
   width: 100%;
   padding: 0.75rem 1rem;
   font-family: var(--font-sans);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   color: var(--ink);
   background-color: var(--paper);
   border: 1px solid var(--control-border);
@@ -2638,6 +2657,7 @@ a.lang-switch__option:focus-visible {
 .chip {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: var(--space-2);
   padding: 0.5rem 1rem;
   font-family: var(--font-sans);
@@ -3458,8 +3478,8 @@ a.lang-switch__option:focus-visible {
   font-size: 0.8125rem;
   font-style: italic;
   color: var(--bronze);
-  border-left: 0.5px solid var(--bronze);
-  padding-left: 0.75rem;
+  border-inline-start: 0.5px solid var(--bronze);
+  padding-inline-start: 0.75rem;
   margin-top: var(--space-4);
   line-height: var(--leading-relaxed);
 }
@@ -4419,12 +4439,12 @@ body.is-leaving {
   .hero .hero__translation,
   .hero .hero__attribution {
     opacity: 0;
-    animation: hero-verse-fade 1200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: hero-verse-fade 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
-  .hero .hero__arabic      { animation-delay: 300ms; }
-  .hero .hero__ref         { animation-delay: 500ms; }
-  .hero .hero__translation { animation-delay: 700ms; }
-  .hero .hero__attribution { animation-delay: 900ms; }
+  .hero .hero__arabic      { animation-delay: 0ms; }
+  .hero .hero__ref         { animation-delay: 150ms; }
+  .hero .hero__translation { animation-delay: 300ms; }
+  .hero .hero__attribution { animation-delay: 450ms; }
 
   @keyframes hero-verse-fade {
     from { opacity: 0; }
@@ -4782,7 +4802,7 @@ body.is-leaving {
   color: var(--subtle);
   padding: var(--space-5) var(--space-6);
   background-color: var(--ivory);
-  border-left: 2px solid var(--bronze);
+  border-inline-start: 2px solid var(--bronze);
   margin-top: var(--space-5);
 }
 
@@ -5089,5 +5109,59 @@ body.is-leaving {
 
   .blog-article p {
     font-size: 1rem;
+  }
+}
+
+/* ==========================================================================
+   PRINT STYLES — ensures printable Ramadan trackers and guides render clearly
+   even when un-scrolled (.reveal-section / .reveal-card) and omits site chrome
+   ========================================================================== */
+@media print {
+  .site-header,
+  .site-footer,
+  .consent-banner,
+  .skip-link,
+  .ramadan-tracker__actions,
+  .final-cta {
+    display: none !important;
+  }
+
+  .reveal-section,
+  .reveal-card,
+  .hero .hero__arabic,
+  .hero .hero__ref,
+  .hero .hero__translation,
+  .hero .hero__attribution {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  #ramadan-tracker {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    padding-block: 1rem !important;
+  }
+
+  .comparison-table-wrapper {
+    overflow: visible !important;
+  }
+
+  .comparison-table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  .comparison-table th,
+  .comparison-table td {
+    border: 1px solid #888;
+    color: #000 !important;
+    background: #fff !important;
   }
 }

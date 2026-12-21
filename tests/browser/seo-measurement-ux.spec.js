@@ -132,7 +132,7 @@ test('strict pre-consent gating loads neither GA4 nor OpenAI Pixel before accept
 
 for (const locale of [
   { path: '/fa/', accept: 'پذیرش سنجش', reject: 'رد سنجش', dir: 'rtl' },
-  { path: '/tr/', accept: 'Ölçümü kabul et', reject: 'Ölçümü reddet', dir: null },
+  { path: '/tr/', accept: 'Ölçümü kabul edin', reject: 'Ölçümü reddedin', dir: null },
 ]) {
   test(`localized consent banner at 390px keeps equal prominence and zero overflow on ${locale.path}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -170,7 +170,7 @@ for (const flow of [
     lang: 'tr',
     bookingPath: '/tr/book-trial/',
     successPath: '/tr/success/',
-    acceptLabel: 'Ölçümü kabul et',
+    acceptLabel: 'Ölçümü kabul edin',
     expectedDir: null,
     expectedSuccessHeading: 'Başvurunuz bize ulaştı',
     expectedRateLimitPattern: /Çok fazla yeni başvuru/,
