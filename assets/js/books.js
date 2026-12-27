@@ -11,11 +11,12 @@
     return { edition, destinations, buy: edition.querySelector('.edition__buy') };
   });
 
-  // Keep a title's other links accessible if its marketplace coverage differs.
-  if (selector && actions.length && actions.every(({ destinations, buy }) =>
-    buy && Array.from(selector.options).every(option => destinations.has(option.value)))) {
+  // Sample-only books have no destinations. Keep native lists when market coverage varies.
+  const available = actions.filter(({ buy }) => buy);
+  if (selector && available.length && available.every(({ destinations }) =>
+    Array.from(selector.options).every(option => destinations.has(option.value)))) {
     function selectMarketplace() {
-      for (const { destinations, buy } of actions) {
+      for (const { destinations, buy } of available) {
         buy.href = destinations.get(selector.value);
         buy.dataset.store = selector.value;
         buy.querySelector('[data-region]').textContent = selector.value;
@@ -26,7 +27,7 @@
     selector.addEventListener('change', selectMarketplace);
     window.addEventListener('pageshow', selectMarketplace);
     selector.closest('label').hidden = false;
-    editions.forEach(edition => {
+    available.forEach(({ edition }) => {
       const list = edition.querySelector('.edition__stores');
       if (list) list.hidden = true;
     });

@@ -7,6 +7,12 @@ const titles = {
   'look-again': 'B0HWRR2GTL',
   'when-the-lamp-went-out': 'B0HWRZQP4P',
 };
+const samples = {
+  'whose-bucket': ['Whose Bucket?', 'Three buckets', 'A dusty walk'],
+  'the-other-end': ['The Other End', 'One little paw', 'The last cloth'],
+  'wait-for-the-rain': ['Wait for the Rain', 'Thunder in a jar', 'A hungry lion?'],
+  'the-sandal-signal': ['The Sandal Signal', 'The first riddle', 'Here they come'],
+};
 const url = '/books/?qa_reset=1&qa_pixel=stub';
 
 test.beforeEach(async ({ context }) => {
@@ -22,7 +28,7 @@ test('Books keeps the trial route separate and each edition goes to its own regi
   await page.getByRole('button', { name: 'Reject measurement' }).click();
   await expect(page.locator('.nav__cta')).toHaveAttribute('href', '/book-trial/');
   await expect(page.locator('nav a[aria-current="page"]')).toHaveAttribute('href', '/books/');
-  await expect(page.locator('.edition')).toHaveCount(2);
+  await expect(page.locator('.edition')).toHaveCount(Object.keys(titles).length + Object.keys(samples).length);
   for (const [code, domain] of Object.entries(stores)) {
     await page.getByRole('combobox', { name: 'Amazon store' }).selectOption(code);
     for (const [id, asin] of Object.entries(titles)) {
@@ -34,13 +40,46 @@ test('Books keeps the trial route separate and each edition goes to its own regi
   }
 });
 
-test('the catalogue and all six stores per title work without JavaScript', async ({ browser, baseURL }) => {
+test('sample-only editions never inherit a store link from the previous reader', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Reject measurement' }).click();
+  await page.locator('#book-store').selectOption('ES');
+  await page.locator('#look-again .edition__sample summary').click();
+  const reader = page.getByRole('dialog');
+  await expect(reader.locator('a')).toHaveAttribute('href', 'https://www.amazon.es/dp/' + titles['look-again']);
+  await page.keyboard.press('Escape');
+  for (const [id, [title, first, second]] of Object.entries(samples)) {
+    const book = page.locator('#' + id);
+    await expect(book.locator('.edition__number')).toContainText('Sample only');
+    await expect(book.locator('a[data-store], .edition__stores')).toHaveCount(0);
+    const cover = book.getByRole('button', { name: 'Preview ' + title, exact: true });
+    await cover.click();
+    await expect(reader).toHaveAccessibleName(title);
+    await expect(reader.locator('a')).toHaveCount(0);
+    await expect(reader.locator('h3:visible')).toHaveText(first);
+    await expect(reader.locator('.story-leaf:visible img')).toHaveJSProperty('naturalWidth', 900);
+    await reader.getByRole('button', { name: 'Next scene' }).click();
+    await expect(reader.locator('h3:visible')).toHaveText(second);
+    await expect(reader.locator('.story-leaf:visible img')).toHaveJSProperty('naturalWidth', 900);
+    await page.keyboard.press('Escape');
+    await expect(cover).toBeFocused();
+  }
+});
+
+test('all samples and all six stores per published title work without JavaScript', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
   try {
     await context.route('**/*', r => new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort());
     const page = await context.newPage();
     await page.goto('/books/');
     await expect(page.locator('.books__store')).toBeHidden();
+    for (const id of Object.keys(samples)) {
+      const book = page.locator('#' + id);
+      await book.locator('.edition__sample summary').click();
+      await expect(book.locator('.story-leaf:visible')).toHaveCount(2);
+      await expect(book.locator('a[data-store]')).toHaveCount(0);
+    }
     for (const [id, asin] of Object.entries(titles)) {
       const book = page.locator('#' + id);
       await book.locator('.edition__sample summary').click();
