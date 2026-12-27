@@ -8,6 +8,7 @@ const { test, expect } = require('@playwright/test');
 const PAGES = [
   '/',
   '/pricing/',
+  '/books/',
   '/tr/',
   '/fa/',
   '/teachers/',

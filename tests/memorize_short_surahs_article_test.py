@@ -201,7 +201,7 @@ class MemorizeShortSurahsArticleTest(unittest.TestCase):
         self.assertIn('<header class="site-header" id="top">', self.source)
         self.assertIn('<footer class="site-footer">', self.source)
         self.assertIn('<script src="/assets/js/consent.js?v=20261221-1"></script>', self.source)
-        self.assertIn('<script src="/assets/js/analytics-events.js?v=20261130-1"></script>', self.source)
+        self.assertIn('<script src="/assets/js/analytics-events.js?v=20261227-1"></script>', self.source)
         self.assertIn('<script src="/assets/js/main.js?v=20261221-1"></script>', self.source)
 
 
