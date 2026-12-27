@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=Fraunces:ital,opsz,wght@1,9..144,400&display=swap" />
-  <link rel="stylesheet" href="/assets/css/styles.css?v=20261221-1" />
+  <link rel="stylesheet" href="/assets/css/styles.css?v=20261227-1" />
 </head>
 <body>
 
@@ -43,6 +43,7 @@
           <li><a href="/how-it-works/" class="nav__link">How It Works</a></li>
           <li><a href="/teachers/" class="nav__link">Teachers</a></li>
           <li><a href="/pricing/" class="nav__link">Pricing</a></li>
+          <li><a href="/books/" class="nav__link">Books</a></li>
           <li><a href="/about/" class="nav__link">About</a></li>
           <li class="nav__lang">
             <svg class="lang-switch__globe" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.25"></circle><path d="M2.75 10h14.5M10 2.75c2.1 2 3.15 4.4 3.15 7.25S12.1 15.25 10 17.25M10 2.75C7.9 4.75 6.85 7.15 6.85 10S7.9 15.25 10 17.25"></path></svg>
@@ -87,7 +88,7 @@
         <p class="eyebrow">LEGAL</p>
         <h1 class="legal-hero__headline">Privacy Policy</h1>
         <p class="legal-hero__sub">How Tarteel House handles the personal data shared by families who contact us, book a trial, or use our one-to-one Qur&rsquo;an learning service for children.</p>
-        <p class="legal-hero__meta">Last updated: 30 November 2026</p>
+        <p class="legal-hero__meta">Last updated: 27 December 2026</p>
         <div class="legal-hero__ornament" aria-hidden="true">
           <span class="legal-hero__ornament-line"></span>
           <span class="legal-hero__ornament-dot"></span>
@@ -345,6 +346,8 @@
             <p>When measurement is accepted, we use five Google Analytics custom events to understand how visitors move through the trial-booking funnel and pre-booking contact options:</p>
             <ul>
               <li><code>trial_cta_click</code> records an internal click leading to a Book Trial page. Its parameters are <code>source_path</code>, <code>destination_path</code>, <code>cta_text</code>, and <code>page_language</code>.</li>
+              <li><code>book_preview_open</code> records opening a book sample with its public title identifier (<code>book_slug</code>).</li>
+              <li><code>book_buy_click</code> records a link to Amazon with the public title identifier (<code>book_slug</code>) and the selected Amazon marketplace (<code>store_code</code>). This click does not confirm a purchase. Amazon handles orders on its own website.</li>
               <li><code>whatsapp_click</code> records a click on an official Tarteel House WhatsApp link. Its parameters are <code>source_path</code> and <code>page_language</code>. It does not record message text or phone numbers.</li>
               <li><code>trial_form_start</code> records that someone began interacting with the booking form. Its parameters are <code>source_path</code>, a fixed <code>form_id</code>, and <code>page_language</code>.</li>
               <li><code>trial_form_submit_attempt</code> records a valid client-side submission attempt. Its parameters are <code>source_path</code>, a fixed <code>form_id</code>, and <code>page_language</code>. It does not prove that a booking was confirmed or received by our backend.</li>
@@ -485,6 +488,7 @@
             <li><a href="/quran-classes-in-farsi-and-dari/" class="footer__link">Lessons in Persian</a></li>
             <li><a href="/quran-classes-in-turkish/" class="footer__link">Lessons in Turkish</a></li>
             <li><a href="/pricing/" class="footer__link">Pricing</a></li>
+            <li><a href="/books/" class="footer__link">Books</a></li>
             <li><a href="/blog/" class="footer__link">Blog</a></li>
             <li><a href="/book-trial/" class="footer__link">Book a trial</a></li>
           </ul>
@@ -529,7 +533,7 @@
   <!-- SHARED FOOTER:END -->
 
   <script src="/assets/js/consent.js?v=20261221-1"></script>
-  <script src="/assets/js/analytics-events.js?v=20261130-1"></script>
+  <script src="/assets/js/analytics-events.js?v=20261227-1"></script>
   <script src="/assets/js/main.js?v=20261221-1"></script>
 
 </body>

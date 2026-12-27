@@ -323,6 +323,20 @@
     win[INIT_FLAG] = true;
 
     doc.addEventListener('click', event => {
+      if (win.location.pathname === '/books/') {
+        const action = event.target.closest?.('a[data-store], .edition__sample > summary');
+        const edition = action?.closest?.('article.edition');
+        if (edition) {
+          const book_slug = edition.id;
+          if (action.dataset.store) {
+            sendEvent(win, consentApi, 'book_buy_click', { book_slug, store_code: action.dataset.store });
+          } else if (!action.parentElement.open) {
+            sendEvent(win, consentApi, 'book_preview_open', { book_slug });
+          }
+          return;
+        }
+      }
+
       const waLink = whatsappLink(win, event.target);
       if (waLink) {
         sendEvent(win, consentApi, 'whatsapp_click', {

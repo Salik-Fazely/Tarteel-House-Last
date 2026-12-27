@@ -15,6 +15,7 @@ BASE_URL = "https://www.tarteelhouse.com"
 PAGES = {
     "/": "index.html",
     "/about/": "about/index.html",
+    "/books/": "books/index.html",
     "/blog/": "blog/index.html",
     "/blog/child-refuses-quran-practice/": "blog/child-refuses-quran-practice/index.html",
     "/blog/help-children-memorize-short-surahs/": "blog/help-children-memorize-short-surahs/index.html",
@@ -242,6 +243,7 @@ class TechnicalSeoTests(unittest.TestCase):
         expected_images = {
             "/": default_image,
             "/about/": default_image,
+            "/books/": default_image,
             "/blog/": default_image,
             "/book-trial/": default_image,
             "/how-it-works/": default_image,

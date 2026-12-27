@@ -43,7 +43,8 @@ NAV_PLACEHOLDERS = {
     "pricing": "{{NAV_PRICING_CURRENT}}",
     "about": "{{NAV_ABOUT_CURRENT}}",
 }
-VALID_NAV_KEYS = {None, *NAV_PLACEHOLDERS}
+EN_NAV_PLACEHOLDERS = {**NAV_PLACEHOLDERS, "books": "{{NAV_BOOKS_CURRENT}}"}
+VALID_NAV_KEYS = {None, *EN_NAV_PLACEHOLDERS}
 UNRESOLVED_PLACEHOLDER = re.compile(r"{{[^{}]+}}")
 
 # Language versions of the site. This one list drives the header language
@@ -104,6 +105,11 @@ PAGE_CONFIGS = (
         "about/index.html",
         "about",
         whatsapp_message="Hello, I have a question about Tarteel House online Quran classes for children.",
+    ),
+    PageConfig(
+        "books/index.html",
+        "books",
+        footer_variant="no_prebooking_contact",
     ),
     PageConfig(
         "blog/index.html",
@@ -522,13 +528,14 @@ def render_header(root: Path, config: PageConfig) -> str:
     relative_path = HEADER_FRAGMENTS[config.header_variant]
     rendered = normalized_fragment(root, relative_path)
 
-    for placeholder in NAV_PLACEHOLDERS.values():
+    slots = EN_NAV_PLACEHOLDERS if config.header_variant == "standard" else NAV_PLACEHOLDERS
+    for placeholder in slots.values():
         if rendered.count(placeholder) != 1:
             raise SyncError(
                 f"Header fragment must contain exactly one {placeholder}: {relative_path}"
             )
 
-    for nav_key, placeholder in NAV_PLACEHOLDERS.items():
+    for nav_key, placeholder in slots.items():
         attributes = ' class="nav__link"'
         if config.active_nav == nav_key:
             attributes = ' class="nav__link is-active" aria-current="page"'

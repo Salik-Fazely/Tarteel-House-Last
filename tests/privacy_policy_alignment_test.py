@@ -63,7 +63,7 @@ class PrivacyPolicyAlignmentTests(unittest.TestCase):
 
     def test_date_and_optional_consent_behavior_are_disclosed(self):
         for wording in (
-            "Last updated: 30 November 2026",
+            "Last updated: 27 December 2026",
             "Analytics and advertising measurement choices",
             "Google Analytics 4",
             "OpenAI Ads Measurement Pixel",
@@ -119,6 +119,8 @@ class PrivacyPolicyAlignmentTests(unittest.TestCase):
     def test_custom_events_and_only_their_approved_parameters_are_disclosed(self):
         expected = {
             "trial_cta_click": ("source_path", "destination_path", "cta_text", "page_language"),
+            "book_preview_open": ("book_slug",),
+            "book_buy_click": ("book_slug", "store_code"),
             "whatsapp_click": ("source_path", "page_language"),
             "trial_form_start": ("source_path", "form_id", "page_language"),
             "trial_form_submit_attempt": ("source_path", "form_id", "page_language"),

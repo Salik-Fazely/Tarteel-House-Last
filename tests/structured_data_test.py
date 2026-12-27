@@ -17,6 +17,7 @@ BASE = "https://www.tarteelhouse.com"
 ORGANIZATION_ID = BASE + "/#organization"
 BREADCRUMB_PAGES = {
     "about/index.html": "/about/",
+    "books/index.html": "/books/",
     "blog/index.html": "/blog/",
     "book-trial/index.html": "/book-trial/",
     "how-it-works/index.html": "/how-it-works/",

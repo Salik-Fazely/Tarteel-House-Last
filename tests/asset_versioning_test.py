@@ -5,8 +5,8 @@ from urllib.parse import parse_qs, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE_VERSION = "20261130-1"
-STYLES_VERSION = "20261221-1"
+RELEASE_VERSION = "20261227-1"
+STYLES_VERSION = "20261227-1"
 CONSENT_VERSION = "20261221-1"
 VERSIONED_ASSETS = {
     "/assets/css/styles.css",
@@ -40,7 +40,7 @@ class AssetVersioningTests(unittest.TestCase):
     def test_every_public_page_uses_the_current_version_for_each_shared_asset(self):
         pages = [path for path in ROOT.rglob("*.html")
                  if "<!-- SHARED FOOTER:START -->" in path.read_text(encoding="utf-8")]
-        self.assertEqual(54, len(pages))
+        self.assertEqual(55, len(pages))
         for page in pages:
             with self.subTest(page=str(page.relative_to(ROOT))):
                 parser = AssetParser()

@@ -18,6 +18,7 @@ EXPECTED_COMPLETE_PAGES = (
     "404.html",
     "index.html",
     "about/index.html",
+    "books/index.html",
     "blog/index.html",
     "blog/child-refuses-quran-practice/index.html",
     "blog/free-online-quran-trial-lesson-parent-checklist/index.html",
@@ -135,6 +136,7 @@ ACTIVE_HREFS = {
     "how_it_works": "/how-it-works/",
     "teachers": "/teachers/",
     "pricing": "/pricing/",
+    "books": "/books/",
     "about": "/about/",
 }
 
