@@ -94,7 +94,8 @@ test('only consented preview and outbound actions are counted, never a sale or t
   const sample = page.locator('#look-again .edition__sample summary');
   await sample.click();
   await page.keyboard.press('Escape');
-  await page.locator('#look-again .edition__buy').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.locator('#look-again .edition__actions .edition__buy').click();
   expect(await events()).toEqual([]);
   await page.getByRole('button', { name: 'Accept measurement' }).click();
   await page.locator('#book-store').selectOption('UK');
@@ -112,11 +113,14 @@ test('only consented preview and outbound actions are counted, never a sale or t
 test('the header and reader fit narrow phones, tablets and desktop', async ({ page }) => {
   await page.goto(url);
   await page.getByRole('button', { name: 'Reject measurement' }).click();
-  for (const width of [320, 390, 768, 899, 900, 1024, 1440]) {
+  for (const width of [320, 390, 768, 819, 820, 900, 960, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(overflow, String(width)).toBeLessThanOrEqual(0);
-    await page.locator('#look-again .edition__sample summary').click();
+    if (width >= 768) {
+      expect(await page.locator('.nav__link').first().evaluate(a => a.getClientRects().length)).toBe(1);
+    }
+    await page.getByRole('button', { name: 'Preview Look Again', exact: true }).click();
     expect(await page.getByRole('dialog').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     await page.getByRole('button', { name: 'Close sample' }).click();
   }
